@@ -1,3 +1,8 @@
+import { isTerminalReply } from './terminal-replies'
+import { ConversationIndex, type ConversationPoint } from './conversation-index'
+import { ConversationRail } from './components/ConversationRail'
+import { MouseClipboardGesture, mousePasteText } from './terminal-clipboard'
+import { tr } from './i18n'
 import {
   forwardRef,
   useCallback,
@@ -18,6 +23,7 @@ import {
 const CURSOR_SETTLE_DELAY_MS = 48
 
 interface TerminalViewProps {
+  drawerOpen: boolean
   terminalId: string
   active: boolean
   onError: (message: string) => void
@@ -35,7 +41,81 @@ export interface TerminalViewHandle {
 }
 
 export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
-  function TerminalView({ terminalId, active, onError, onShortcut }, ref) {
+  function TerminalView(
+    { terminalId, drawerOpen, active, onError, onShortcut },
+    ref,
+  ) {
+    const indexRef = useRef<ConversationIndex | null>(null)
+    const [points, setPoints] = useState<ConversationPoint[]>([])
+    const [selected, select] = useState<number | null>(null)
+    const [excerpt, setExcerpt] = useState('')
+    const highlight = useRef<HTMLDivElement>(null)
+    const target = useRef<{ point: ConversationPoint; offset: number } | null>(
+      null,
+    )
+    const paintTarget = useCallback(() => {
+      const t = terminalRef.current
+      const bar = highlight.current
+      if (!bar || !t) return
+      const current = target.current
+      if (!current) {
+        if (!bar.hidden) bar.hidden = true
+        return
+      }
+      const screen =
+        hostRef.current?.querySelector<HTMLElement>('.xterm-screen')
+      if (!screen) return
+      bar.hidden = true
+      if (
+        current.point.marker.isDisposed ||
+        current.point.buffer !== t.buffer.active.type
+      )
+        return
+      const row =
+        current.point.marker.line + current.offset - t.buffer.active.viewportY
+      if (row < 0 || row >= t.rows) return
+      const height = screen.clientHeight / t.rows
+      bar.style.top = row * height + 'px'
+      bar.style.height = height + 'px'
+      bar.hidden = false
+    }, [])
+    const resetTarget = useCallback(() => {
+      if (target.current) {
+        target.current = null
+        select(null)
+        paintTarget()
+      }
+      setExcerpt('')
+    }, [paintTarget])
+    const latest = () => {
+      resetTarget()
+      followOutputRef.current = true
+      terminalRef.current?.scrollToBottom()
+      terminalRef.current?.focus()
+    }
+    const jump = (point: ConversationPoint) => {
+      const t = terminalRef.current
+      if (!t) return
+      resetTarget()
+      const row = indexRef.current?.locate(point) ?? -1
+      if (row < 0) {
+        setExcerpt(point.preview)
+        return
+      }
+      followOutputRef.current = false
+      target.current = { point, offset: row - point.marker.line }
+      select(point.number)
+      t.scrollToLine(row)
+      paintTarget()
+      t.focus()
+    }
+    const clearHistory = useCallback(() => {
+      indexRef.current?.clear()
+      resetTarget()
+      followOutputRef.current = true
+      terminalRef.current?.clear()
+    }, [resetTarget])
+    const [gesture] = useState(() => new MouseClipboardGesture())
     const hostRef = useRef<HTMLDivElement>(null)
     const terminalRef = useRef<Terminal | null>(null)
     const fitRef = useRef<FitAddon | null>(null)
@@ -44,7 +124,6 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
     const searchRef = useRef<SearchAddon | null>(null)
     const onShortcutRef = useRef(onShortcut)
     const feedbackTimerRef = useRef<number | null>(null)
-    const [hasSelection, setHasSelection] = useState(false)
     const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied'>('idle')
 
     useEffect(() => {
@@ -54,16 +133,15 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
     const activateTerminal = useCallback(() => {
       const terminal = terminalRef.current
       if (!terminal) return
-      followOutputRef.current = true
       fitRef.current?.fit()
-      terminal.scrollToBottom()
+      if (followOutputRef.current) terminal.scrollToBottom()
       terminal.refresh(0, terminal.rows - 1)
       terminal.focus()
 
       window.requestAnimationFrame(() => {
         if (!activeRef.current || terminalRef.current !== terminal) return
         fitRef.current?.fit()
-        terminal.scrollToBottom()
+        if (followOutputRef.current) terminal.scrollToBottom()
         terminal.refresh(0, terminal.rows - 1)
         terminal.focus()
       })
@@ -84,48 +162,74 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
       return () => window.cancelAnimationFrame(frame)
     }, [activateTerminal, active, setCompositionActive])
 
-    const copySelection = useCallback(async (): Promise<boolean> => {
-      const selection = terminalRef.current?.getSelection() ?? ''
-      if (!selection) return false
-      try {
-        await window.cmdWorkspace.clipboard.writeText(selection)
-        setCopyFeedback('copied')
-        terminalRef.current?.focus()
-        if (feedbackTimerRef.current !== null)
-          window.clearTimeout(feedbackTimerRef.current)
-        feedbackTimerRef.current = window.setTimeout(
-          () => setCopyFeedback('idle'),
-          1400,
-        )
-        return true
-      } catch (error) {
-        onError(
-          `Copy failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-        return false
-      }
-    }, [onError])
+    const copySelection = useCallback(
+      async (mouse = false): Promise<boolean> => {
+        const terminal = terminalRef.current
+        const selection = terminal?.getSelection() ?? ''
+        if (!selection) return false
+        try {
+          await window.cmdWorkspace.clipboard.writeText(selection)
+          if (!terminal || terminalRef.current !== terminal) return true
+          if (mouse && terminal.getSelection() === selection)
+            terminal.clearSelection()
+          setCopyFeedback('copied')
+          terminalRef.current?.focus()
+          if (feedbackTimerRef.current !== null)
+            window.clearTimeout(feedbackTimerRef.current)
+          feedbackTimerRef.current = window.setTimeout(
+            () => setCopyFeedback('idle'),
+            1400,
+          )
+          return true
+        } catch (error) {
+          onError(
+            `Copy failed: ${error instanceof Error ? error.message : String(error)}`,
+          )
+          return false
+        }
+      },
+      [onError],
+    )
 
-    const pasteClipboard = useCallback(async () => {
-      try {
-        const text = await window.cmdWorkspace.clipboard.readText()
-        if (text) terminalRef.current?.paste(text)
-        terminalRef.current?.focus()
-      } catch (error) {
-        onError(
-          `Paste failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }, [onError])
+    const pasteClipboard = useCallback(
+      async (mouse = false) => {
+        const terminal = terminalRef.current
+        if (!terminal) return
+        try {
+          const raw = await window.cmdWorkspace.clipboard.readText()
+          if (terminalRef.current !== terminal) return
+          const text = mouse
+            ? mousePasteText(raw, terminal.modes.bracketedPasteMode, () =>
+                window.confirm(
+                  tr(
+                    'Paste multiple lines? This may run several commands immediately.',
+                  ),
+                ),
+              )
+            : raw
+          if (text) terminal.paste(text)
+          terminal.focus()
+        } catch (error) {
+          onError(
+            `Paste failed: ${error instanceof Error ? error.message : String(error)}`,
+          )
+        }
+      },
+      [onError],
+    )
 
     useImperativeHandle(
       ref,
       () => ({
         focus: () => terminalRef.current?.focus(),
-        copy: copySelection,
-        paste: pasteClipboard,
+        copy: () => copySelection(true),
+        paste: () => {
+          gesture.reset()
+          gesture.claim(performance.now())
+          return pasteClipboard(true)
+        },
         clear: () => {
-          terminalRef.current?.clear()
+          clearHistory()
           terminalRef.current?.focus()
         },
         findNext: (query) => {
@@ -149,7 +253,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
         },
         clearSearch: () => searchRef.current?.clearDecorations(),
       }),
-      [copySelection, pasteClipboard],
+      [clearHistory, copySelection, pasteClipboard, gesture],
     )
 
     useEffect(() => {
@@ -185,6 +289,13 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
       terminal.loadAddon(searchAddon)
       terminal.open(host)
       terminalRef.current = terminal
+      const index = new ConversationIndex(terminal, (items) => {
+        setPoints(items)
+        const current = target.current
+        if (current && !items.includes(current.point)) resetTarget()
+      })
+      indexRef.current = index
+      const render = terminal.onRender(paintTarget)
       fitRef.current = fitAddon
       searchRef.current = searchAddon
       if (activeRef.current) requestAnimationFrame(activateTerminal)
@@ -205,13 +316,10 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
         if (event.type === 'keydown') {
           if (action === 'copy') void copySelection()
           else if (action === 'paste') void pasteClipboard()
-          else if (action === 'clear') terminal.clear()
+          else if (action === 'clear') clearHistory()
           else onShortcutRef.current(action)
         }
         return false
-      })
-      const selection = terminal.onSelectionChange(() => {
-        setHasSelection(terminal.hasSelection())
       })
 
       let lastSequence = 0
@@ -243,6 +351,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
         // Parsing output and reflow can move the viewport without user intent.
         if (
           followOutputRef.current ||
+          target.current ||
           fitting ||
           writesInFlight > 0 ||
           queuedOutput.length > 0
@@ -252,6 +361,7 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
           terminal.buffer.active.viewportY >= terminal.buffer.active.baseY
       })
       const onWheel = (event: WheelEvent) => {
+        if (event.deltaY && target.current) resetTarget()
         if (event.deltaY < 0) followOutputRef.current = false
         else if (event.deltaY > 0)
           requestAnimationFrame(() => {
@@ -264,12 +374,16 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
         const viewport = host.querySelector<HTMLElement>('.xterm-viewport')
         if (!viewport || event.target !== viewport) return
         const bounds = viewport.getBoundingClientRect()
-        if (event.clientX >= bounds.left + viewport.clientWidth)
+        if (event.clientX >= bounds.left + viewport.clientWidth) {
+          resetTarget()
           followOutputRef.current = false
+        }
       }
       const onHistoryKey = (event: KeyboardEvent) => {
-        if (event.shiftKey && event.key === 'PageUp')
+        if (event.shiftKey && ['PageUp', 'PageDown'].includes(event.key)) {
+          resetTarget()
           followOutputRef.current = false
+        }
       }
       host.addEventListener('wheel', onWheel, { passive: true })
       host.addEventListener('pointerdown', onPointerDown)
@@ -312,47 +426,65 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
           outputFrame = window.requestAnimationFrame(flushOutput)
       }
 
+      const acceptOutput = (event: { sequence: number; data: string }) => {
+        if (event.sequence <= lastSequence) return
+        lastSequence = event.sequence
+        enqueueOutput(event.data)
+      }
+      const finishSnapshot = () => {
+        snapshotLoaded = true
+        for (const event of pendingEvents) acceptOutput(event)
+        pendingEvents.length = 0
+        requestAnimationFrame(fitTerminal)
+      }
       const unsubscribe = window.cmdWorkspace.terminal.onData((event) => {
-        if (event.terminalId !== terminalId) return
-        if (!snapshotLoaded) {
-          pendingEvents.push(event)
-        } else if (event.sequence > lastSequence) {
-          lastSequence = event.sequence
-          enqueueOutput(event.data)
-        }
+        if (disposed || event.terminalId !== terminalId) return
+        if (!snapshotLoaded) pendingEvents.push(event)
+        else acceptOutput(event)
       })
-      void window.cmdWorkspace.terminal
-        .snapshot({ terminalId })
-        .then((snapshot) => {
+      void window.cmdWorkspace.terminal.snapshot({ terminalId }).then(
+        (snapshot) => {
           if (disposed) return
           enqueueOutput(snapshot.output)
           lastSequence = snapshot.lastSequence
-          snapshotLoaded = true
-          for (const event of pendingEvents) {
-            if (event.sequence > lastSequence) {
-              lastSequence = event.sequence
-              enqueueOutput(event.data)
-            }
-          }
-          requestAnimationFrame(fitTerminal)
-        })
-        .catch((error: unknown) =>
-          onError(error instanceof Error ? error.message : String(error)),
-        )
+          finishSnapshot()
+        },
+        (error: unknown) => {
+          if (disposed) return
+          finishSnapshot()
+          onError(error instanceof Error ? error.message : String(error))
+        },
+      )
       const input = terminal.onData((data) => {
-        followOutputRef.current = true
-        followOutput()
+        if (!isTerminalReply(data)) {
+          index.input(data)
+          resetTarget()
+          followOutputRef.current = true
+          followOutput()
+        }
         void window.cmdWorkspace.terminal
           .write({ terminalId, data })
           .catch((error: unknown) =>
             onError(error instanceof Error ? error.message : String(error)),
           )
       })
+      let sentSize = ''
+      const syncSize = () => {
+        if (disposed || !host.clientWidth || !host.clientHeight) return
+        const { cols, rows } = terminal
+        const size = cols + 'x' + rows
+        if (size === sentSize) return
+        sentSize = size
+        void window.cmdWorkspace.terminal
+          .resize({ terminalId, cols, rows })
+          .catch(() => {
+            if (sentSize === size) sentSize = ''
+          })
+      }
+      const resize = terminal.onResize(syncSize)
       const observer = new ResizeObserver(() => {
         fitTerminal()
-        void window.cmdWorkspace.terminal
-          .resize({ terminalId, cols: terminal.cols, rows: terminal.rows })
-          .catch(() => undefined)
+        syncSize()
       })
       observer.observe(host)
       return () => {
@@ -360,12 +492,15 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
         if (feedbackTimerRef.current !== null)
           window.clearTimeout(feedbackTimerRef.current)
         unsubscribe()
+        index.dispose()
+        indexRef.current = null
+        render.dispose()
         input.dispose()
-        selection.dispose()
         scroll.dispose()
         host.removeEventListener('wheel', onWheel)
         host.removeEventListener('pointerdown', onPointerDown)
         host.removeEventListener('keydown', onHistoryKey, true)
+        resize.dispose()
         observer.disconnect()
         if (outputFrame !== null) window.cancelAnimationFrame(outputFrame)
         if (cursorSettleTimer !== null) window.clearTimeout(cursorSettleTimer)
@@ -381,6 +516,9 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
       }
     }, [
       activateTerminal,
+      clearHistory,
+      paintTarget,
+      resetTarget,
       copySelection,
       onError,
       pasteClipboard,
@@ -391,33 +529,53 @@ export const TerminalView = forwardRef<TerminalViewHandle, TerminalViewProps>(
     return (
       <div
         className="terminal-frame"
-        onContextMenu={(event) => {
+        onPointerDownCapture={() => gesture.reset()}
+        onKeyDownCapture={() => gesture.reset()}
+        onContextMenuCapture={(event) => {
           event.preventDefault()
-          if (terminalRef.current?.hasSelection()) void copySelection()
-          else void pasteClipboard()
+          event.stopPropagation()
+          if (!gesture.claim(performance.now())) return
+          if (terminalRef.current?.hasSelection()) void copySelection(true)
+          else void pasteClipboard(true)
+        }}
+        onPasteCapture={(event) => {
+          if (!gesture.handled(performance.now())) return
+          event.preventDefault()
+          event.stopPropagation()
         }}
       >
         <div
           className="terminal-host"
           ref={hostRef}
-          aria-label="Interactive terminal"
+          aria-label={tr('Interactive terminal')}
         />
-        <button
-          className={`copy-selection-button ${copyFeedback === 'copied' ? 'copied' : ''}`}
-          type="button"
-          disabled={!hasSelection}
-          title={
-            hasSelection
-              ? 'Copy selected text (Ctrl+Shift+C)'
-              : 'Select terminal text to copy'
-          }
-          onClick={() => void copySelection()}
-        >
-          <span aria-hidden="true">
-            {copyFeedback === 'copied' ? '✓' : '▣'}
+        <div hidden ref={highlight} className="conversation-highlight" />
+        {drawerOpen && (
+          <ConversationRail
+            points={points}
+            selected={selected}
+            onJump={jump}
+            onLatest={latest}
+          />
+        )}
+        {excerpt && (
+          <div className="conversation-excerpt" role="status">
+            <strong>{tr('Original line no longer visible')}</strong>
+            <p>{excerpt}</p>
+            <button
+              type="button"
+              aria-label={tr('Dismiss')}
+              onClick={() => setExcerpt('')}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {copyFeedback === 'copied' && (
+          <span role="status" className="copy-notice">
+            ✓ {tr('Copied')}
           </span>
-          {copyFeedback === 'copied' ? 'Copied' : 'Copy'}
-        </button>
+        )}
       </div>
     )
   },

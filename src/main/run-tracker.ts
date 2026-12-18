@@ -1,8 +1,8 @@
-import type { PersistenceRepository } from '../database/repository'
+import type { PersistenceRepository } from '../storage/repository'
 import type { TerminalSnapshot, TerminalStatusEvent } from '../shared/terminal'
 
 export class TerminalRunTracker {
-  private readonly runIds = new Map<string, string>()
+  private readonly runIds = new Map<string, Promise<string>>()
   private readonly profileIds = new Map<string, string>()
 
   constructor(
@@ -18,15 +18,21 @@ export class TerminalRunTracker {
     profileId: string,
     runtime: TerminalSnapshot,
   ): Promise<void> {
-    const runId = await this.repository.startRun({
+    const runId = this.repository.startRun({
       profileId,
       applicationInstanceId: this.applicationInstanceId,
       diagnosticPid: runtime.pid,
     })
     this.profileIds.set(runtime.terminalId, profileId)
     this.runIds.set(runtime.terminalId, runId)
+    try {
+      await runId
+    } catch (error) {
+      this.runIds.delete(runtime.terminalId)
+      throw error
+    }
     if (runtime.status === 'failed') {
-      await this.repository.finishRun(runId, {
+      await this.repository.finishRun(await runId, {
         state: 'failed',
         errorSummary: runtime.message,
       })
@@ -39,9 +45,9 @@ export class TerminalRunTracker {
     const runId = this.runIds.get(event.terminalId)
     if (!runId) return
     if (event.status === 'stopping')
-      await this.repository.markRunStopping(runId)
+      await this.repository.markRunStopping(await runId)
     if (event.status === 'exited' || event.status === 'failed') {
-      await this.repository.finishRun(runId, {
+      await this.repository.finishRun(await runId, {
         state: event.status,
         exitCode: event.exitCode,
         errorSummary: event.message,

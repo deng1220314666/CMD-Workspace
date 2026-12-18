@@ -1,13 +1,13 @@
 {
-  "name": "cmd-workspace",
-  "version": "0.1.0",
+  "name": "cmd-workspace-next",
+  "version": "1.0.3",
   "private": true,
   "description": "Windows-first project terminal workspace",
   "author": "CMD Workspace contributors",
   "main": "dist/main/main.js",
   "scripts": {
-    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"tsc -p tsconfig.electron.json --watch --preserveWatchOutput\" \"wait-on tcp:127.0.0.1:5173 file:dist/main/main.js file:dist/preload/preload.js && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
-    "clean": "rimraf dist release",
+    "dev": "node scripts/build-alert.mjs && concurrently -k \"vite --host 127.0.0.1\" \"tsc -p tsconfig.electron.json --watch --preserveWatchOutput\" \"wait-on tcp:127.0.0.1:5173 file:dist/main/main.js file:dist/preload/preload.js && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "clean": "rimraf dist release/next",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -15,22 +15,17 @@
     "test": "vitest run --config vitest.config.ts",
     "smoke:pty": "cross-env ELECTRON_RUN_AS_NODE=1 electron tests/runtime-smoke.cjs",
     "smoke:manager": "cross-env ELECTRON_RUN_AS_NODE=1 electron tests/terminal-manager-smoke.cjs",
-    "smoke:db": "cross-env ELECTRON_RUN_AS_NODE=1 electron tests/database-smoke.cjs",
     "smoke:credential": "electron tests/credential-smoke.cjs",
-    "db:create": "cross-env ELECTRON_RUN_AS_NODE=1 electron tests/create-development-database.cjs",
-    "db:generate": "drizzle-kit generate",
-    "build": "pnpm clean && tsc -p tsconfig.electron.json && vite build",
-    "package": "pnpm build && electron-builder --dir",
-    "package:installer": "pnpm build && electron-builder --win nsis --x64"
+    "build": "pnpm clean && tsc -p tsconfig.electron.json && vite build && node scripts/build-alert.mjs",
+    "package": "pnpm build && electron-builder --dir && node scripts/portable.mjs",
+    "package:installer": "pnpm package && electron-builder --win nsis --x64 --prepackaged release/next/CMD-Workspace-Next-portable",
+    "migrate:local": "tsc -p tsconfig.electron.json && node scripts/export-postgres.mjs"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.10.0",
     "@xterm/addon-search": "0.15.0",
     "@xterm/xterm": "5.5.0",
-    "dotenv": "16.6.1",
-    "drizzle-orm": "^0.45.2",
     "node-pty": "1.1.0",
-    "pg": "^8.23.0",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "react-resizable-panels": "4.12.3",
@@ -39,19 +34,18 @@
   "devDependencies": {
     "@eslint/js": "9.34.0",
     "@types/node": "24.3.0",
-    "@types/pg": "^8.23.1",
     "@types/react": "19.1.12",
     "@types/react-dom": "19.1.9",
     "@vitejs/plugin-react": "5.0.2",
     "concurrently": "9.2.1",
     "cross-env": "10.0.0",
-    "drizzle-kit": "^0.31.10",
     "electron": "41.10.5",
     "electron-builder": "26.11.1",
     "eslint": "9.34.0",
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-react-refresh": "0.4.20",
     "globals": "16.3.0",
+    "pg": "^8.23.0",
     "prettier": "3.6.2",
     "rimraf": "6.0.1",
     "typescript": "5.9.2",
@@ -61,16 +55,22 @@
     "wait-on": "8.0.4"
   },
   "build": {
-    "appId": "dev.cmdworkspace.app",
-    "productName": "CMD Workspace",
+    "appId": "dev.cmdworkspace.next",
+    "productName": "CMD Workspace Next",
     "directories": {
-      "output": "release",
+      "output": "release/next",
       "buildResources": "build"
     },
     "files": [
       "dist/**/*",
-      "drizzle/**/*",
+      "!dist/turn-hooks/**/*",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/turn-hooks",
+        "to": "turn-hooks"
+      }
     ],
     "asarUnpack": [
       "node_modules/node-pty/**/*"
@@ -78,7 +78,7 @@
     "npmRebuild": false,
     "win": {
       "target": "dir",
-      "executableName": "CMD Workspace",
+      "executableName": "CMD Workspace Next",
       "icon": "build/icon.ico"
     }
   },

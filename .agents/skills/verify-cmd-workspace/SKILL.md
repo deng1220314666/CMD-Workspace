@@ -1,14 +1,12 @@
 ---
 name: verify-cmd-workspace
-description: Verify CMD Workspace changes through static checks, tests, Electron smoke tests, terminal lifecycle scenarios, database migrations, and diff review. Use before declaring a milestone or terminal-related fix complete.
+description: Check CMD Workspace regressions, Windows Electron flows, local data upgrades and portable builds against observable acceptance criteria.
 ---
 
-# Verify CMD Workspace
+# Verification
 
-Read [references/verification-matrix.md](references/verification-matrix.md). Select every check relevant to changed behavior; compilation alone is insufficient.
+Select checks from the [verification matrix](references/verification-matrix.md) that could disprove the requested outcome. Use the original failing case, a neighboring case that should stay unchanged, and the relevant platform.
 
-Start with git status and changed files. Run formatting/linting, TypeScript checks, unit tests, and builds using repository scripts, then exercise the affected user flow. Capture commands, exit codes, and platform limitations.
+For intermittent issues, preserve the first failure and compare the same setup on retry. Separate application defects from fixture timing, unsupported environments and unavailable tools. Change a test expectation only when it conflicts with the intended behavior.
 
-For PTY work, verify process identity survives project switching and view attach/detach. For persistence, apply migrations to an empty database and test restart reconciliation. For scheduling, test success, timeout, cancellation, failure, and cycle rejection.
-
-Review for secrets, renderer database access, unsafe IPC, unbounded buffers, `shell: true`, command interpolation, unrelated changes, and missing error states. Report pass, fail, or not-run for each check.
+Report what was exercised, what passed or failed, and what is still unverified. A packaged executable opening, a working terminal and successful native notification delivery are separate observations.

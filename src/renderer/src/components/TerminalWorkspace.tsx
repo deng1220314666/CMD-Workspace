@@ -1,3 +1,5 @@
+import { terminalStatusLabel, isLiveStatus } from './terminal-status'
+import { tr } from '../i18n'
 import {
   useCallback,
   useEffect,
@@ -26,6 +28,7 @@ import {
   ChevronRightIcon,
   ClearIcon,
   ClipboardIcon,
+  ConversationDrawerIcon,
   CloseIcon,
   CopyIcon,
   EditIcon,
@@ -101,8 +104,33 @@ export function TerminalWorkspace({
   )
   const activeProfileId =
     profileForPane(layout, layout.activePaneId) ?? project.activeProfileId
+  const [closedDrawers, setClosedDrawers] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  )
   const activeTab =
     project.terminals.find((tab) => tab.profileId === activeProfileId) ?? null
+  const runtimeId = activeTab?.runtime?.terminalId
+  const drawerOpen = !!runtimeId && !closedDrawers.has(runtimeId)
+  const toggleLabel = tr(
+    drawerOpen
+      ? 'Collapse conversation history'
+      : 'Expand conversation history',
+  )
+  const toggleDrawer = () => {
+    if (!runtimeId || !activeTab) return
+    setClosedDrawers((current) => {
+      const runtimes = new Set(
+        projects.flatMap((p) =>
+          p.terminals.map((tab) => tab.runtime?.terminalId),
+        ),
+      )
+      const next = new Set([...current].filter((id) => runtimes.has(id)))
+      if (next.has(runtimeId)) next.delete(runtimeId)
+      else next.add(runtimeId)
+      return next
+    })
+    registryRef.current?.focus(activeTab.profileId)
+  }
   useEffect(() => {
     setLayouts((current) => {
       let changed = false
@@ -344,7 +372,11 @@ export function TerminalWorkspace({
   }, [activeProfileId, searchOpen, searchQuery])
 
   return (
-    <div className="terminal-deck">
+    <div
+      className={
+        project.terminals.length ? 'terminal-deck' : 'terminal-deck no-tabs'
+      }
+    >
       <TerminalTabStrip
         project={project}
         busy={busy}
@@ -362,26 +394,38 @@ export function TerminalWorkspace({
         onCreate={(shell) => void createTerminal(shell)}
       />
 
-      <div
-        className={`power-rail state-${activeTab?.runtime?.status ?? 'idle'}`}
-      >
-        <span />
-      </div>
       <div className="terminal-toolbar">
-        <div className="terminal-path">
-          <span className="prompt-mark" aria-hidden="true">
-            &gt;
-          </span>
-          <span>{activeTab?.cwd ?? 'No terminal selected'}</span>
-        </div>
+        {!searchOpen && (
+          <div className="runtime-info">
+            {activeTab && (
+              <>
+                <span
+                  className={'state-' + (activeTab.runtime?.status ?? 'idle')}
+                >
+                  {terminalStatusLabel(activeTab.runtime?.status)}
+                  {activeTab.runtime?.exitCode !== undefined
+                    ? ' (' + activeTab.runtime.exitCode + ')'
+                    : ''}
+                </span>
+                <span>{activeTab.shell === 'cmd' ? 'CMD' : 'PowerShell'}</span>
+                {activeTab.runtime?.pid && (
+                  <code>PID {activeTab.runtime.pid}</code>
+                )}
+                {activeTab.cwd !== project.path && (
+                  <code title={activeTab.cwd}>{activeTab.cwd}</code>
+                )}
+              </>
+            )}
+          </div>
+        )}
         {searchOpen && (
           <div className="terminal-search" role="search">
             <SearchIcon size={13} />
             <input
               ref={searchInputRef}
               value={searchQuery}
-              aria-label="Find in terminal"
-              placeholder="Find"
+              aria-label={tr('Find in terminal')}
+              placeholder={tr('Find')}
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={(event: ReactKeyboardEvent<HTMLInputElement>) => {
                 if (event.key === 'Enter')
@@ -390,13 +434,13 @@ export function TerminalWorkspace({
               }}
             />
             {searchMatched === false && searchQuery && (
-              <span className="search-no-results">No results</span>
+              <span className="search-no-results">{tr('No results')}</span>
             )}
             <button
               className="icon-button"
               type="button"
-              aria-label="Previous match"
-              title="Previous match"
+              aria-label={tr('Previous match')}
+              title={tr('Previous match')}
               onClick={() => runSearch('previous')}
             >
               <ChevronLeftIcon size={13} />
@@ -404,8 +448,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Next match"
-              title="Next match"
+              aria-label={tr('Next match')}
+              title={tr('Next match')}
               onClick={() => runSearch('next')}
             >
               <ChevronRightIcon size={13} />
@@ -413,8 +457,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Close terminal search"
-              title="Close search"
+              aria-label={tr('Close terminal search')}
+              title={tr('Close search')}
               onClick={closeSearch}
             >
               <CloseIcon size={13} />
@@ -423,20 +467,22 @@ export function TerminalWorkspace({
         )}
         {activeTab && (
           <div className="terminal-tools">
+            {!searchOpen && (
+              <button
+                className="icon-button"
+                type="button"
+                aria-label={tr('Find in terminal')}
+                title={tr('Find (Ctrl+F)')}
+                onClick={() => openSearch()}
+              >
+                <SearchIcon size={14} />
+              </button>
+            )}
             <button
               className="icon-button"
               type="button"
-              aria-label="Find in terminal"
-              title="Find (Ctrl+F)"
-              onClick={() => openSearch()}
-            >
-              <SearchIcon size={14} />
-            </button>
-            <button
-              className="icon-button"
-              type="button"
-              aria-label="Copy terminal selection"
-              title="Copy selection (Ctrl+Shift+C)"
+              aria-label={tr('Copy terminal selection')}
+              title={tr('Copy selection (Ctrl+Shift+C)')}
               onClick={() =>
                 void registryRef.current?.copy(activeTab.profileId)
               }
@@ -447,8 +493,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Paste into terminal"
-              title="Paste (Ctrl+V)"
+              aria-label={tr('Paste into terminal')}
+              title={tr('Paste (Ctrl+V)')}
               onClick={() =>
                 void registryRef.current?.paste(activeTab.profileId)
               }
@@ -459,8 +505,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Clear terminal"
-              title="Clear terminal (Ctrl+Shift+K)"
+              aria-label={tr('Clear terminal')}
+              title={tr('Clear terminal (Ctrl+Shift+K)')}
               onClick={() => registryRef.current?.clear(activeTab.profileId)}
               disabled={!activeTab.runtime}
             >
@@ -470,8 +516,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Rename terminal"
-              title="Rename terminal (F2)"
+              aria-label={tr('Rename terminal')}
+              title={tr('Rename terminal (F2)')}
               onClick={() => onBeginRename(activeTab)}
             >
               <EditIcon size={14} />
@@ -479,8 +525,8 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Split terminal horizontally"
-              title="Split horizontally (Ctrl+Shift+H)"
+              aria-label={tr('Split terminal horizontally')}
+              title={tr('Split horizontally (Ctrl+Shift+H)')}
               onClick={() => void splitTerminal('horizontal')}
               disabled={busy}
             >
@@ -489,20 +535,36 @@ export function TerminalWorkspace({
             <button
               className="icon-button"
               type="button"
-              aria-label="Split terminal vertically"
-              title="Split vertically (Ctrl+Shift+J)"
+              aria-label={tr('Split terminal vertically')}
+              title={tr('Split vertically (Ctrl+Shift+J)')}
               onClick={() => void splitTerminal('vertical')}
               disabled={busy}
             >
               <SplitVerticalIcon size={14} />
             </button>
-            <button
-              type="button"
-              onClick={() => onRestart(activeTab)}
-              disabled={busy}
-            >
-              {activeTab.runtime ? 'Restart' : 'Start'}
-            </button>
+            {activeTab.runtime && (
+              <>
+                <button
+                  type="button"
+                  className="icon-button conversation-toggle"
+                  title={toggleLabel}
+                  aria-label={toggleLabel}
+                  aria-expanded={drawerOpen}
+                  onClick={toggleDrawer}
+                >
+                  <ConversationDrawerIcon size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRestart(activeTab)}
+                  disabled={busy}
+                >
+                  {isLiveStatus(activeTab.runtime.status)
+                    ? tr('Restart')
+                    : tr('Start')}
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -510,7 +572,13 @@ export function TerminalWorkspace({
       <div className="terminal-stage">
         <div className="terminal-layout-shell">
           {layout.root ? (
-            <div className="terminal-layout-tree">
+            <div
+              className={
+                layout.root.type === 'leaf'
+                  ? 'terminal-layout-tree single-pane'
+                  : 'terminal-layout-tree'
+              }
+            >
               <TerminalSplitLayout
                 project={project}
                 layout={layout}
@@ -527,15 +595,14 @@ export function TerminalWorkspace({
             </div>
           ) : (
             <div className="empty-terminal">
-              <strong>No terminal in this project</strong>
-              <span>Create a terminal profile in {project.path}.</span>
-              <button type="button" onClick={() => void createTerminal()}>
-                New terminal
-              </button>
+              <strong>{tr('No terminal in this project')}</strong>
+
+              <span>{tr('New terminal')} · Ctrl + Shift + N</span>
             </div>
           )}
           <TerminalSurfaceRegistry
             ref={registryRef}
+            closedDrawers={closedDrawers}
             projects={projects}
             activeProfileId={activeProfileId}
             slots={slots}
@@ -546,8 +613,8 @@ export function TerminalWorkspace({
         </div>
       </div>
       <footer className="statusbar">
-        <span>CTRL+F FIND · CTRL+SHIFT+C/V COPY/PASTE</span>
-        <span>CTRL+SHIFT+H/J SPLIT · CTRL+PGUP/PGDN SWITCH</span>
+        <span>{tr('CTRL+F FIND · CTRL+SHIFT+C/V COPY/PASTE')}</span>
+        <span>{tr('CTRL+SHIFT+H/J SPLIT · CTRL+PGUP/PGDN SWITCH')}</span>
         <span>UTF-8 · XTERM-256COLOR</span>
       </footer>
     </div>

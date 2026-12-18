@@ -1,13 +1,6 @@
-# Product contract
+# Project and session identity
 
-- The left sidebar lists imported projects; selecting one displays only that project's terminal tabs.
-- Each project remembers its selected terminal.
-- Project switching never stops, restarts, or recreates a live terminal.
-- Terminal tabs expose starting, running, stopping, exited, and failed states.
-- Closing a live terminal asks whether to stop gracefully or force-kill its process tree.
-- Windows is first; use platform adapters so other platforms remain possible.
-- Local folders only until remote support is explicitly requested.
-- A scheduled task combines a terminal profile, readiness condition, dependencies, retry policy, and stop policy.
-- Validate dependency cycles before starting. Downstream tasks wait for readiness, not only PID creation.
-- Every wait has a timeout and cancellation path.
-
+- `src/renderer/src/workspace-state.ts` owns project selection and the selected profile in each project. A project can have no terminal yet.
+- `TerminalWorkspace.tsx` maps profiles to panes. `TerminalSurfaceRegistry.tsx` keeps running views mounted across tab and project switches. Use the active pane's profile for toolbar actions. Keep transient view state scoped to the intended runtime.
+- `src/main/run-tracker.ts` associates a profile with runs. Restarting a shell creates a new process. Closing a view, ending a process and removing saved configuration have distinct effects.
+- For actions spanning projects, verify with two projects and multiple profiles, including similar names. Check IDs, output continuity and process identity. Names and list indices cannot establish ownership.

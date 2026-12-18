@@ -1,5 +1,98 @@
 # Implementation plan
 
+## v-1.0.3 — project version alignment
+
+Retain CMD Workspace Next and workspace-v2. Verify version 1.0.3 in package metadata, the Windows launcher and both READMEs. Run type checks, lint, unit tests and a portable build. Earlier headings below record development iterations.
+
+## 1.5.3 Terminal stability and throughput
+
+Reproduce protocol replies interrupting history and UTF-8 truncation on 1.5.2. Preserve live PTY transport while fixing navigation, bound output storage by bytes, avoid redundant task snapshots and pane resizes, and suppress stale notifications. Check mixed UTF-8 suffixes, continuous output, alert timing, pane focus and PID continuity in the Windows portable build.
+
+## Repository guidance maintenance (no application release)
+
+Align AGENTS.md and repository skills with current Windows, file storage and PTY workflows. Check skill discovery, reference paths, project commands and representative routing. Preserve existing skill names, security boundaries and release artifacts. Older milestones below record historical decisions.
+
+## 1.5.2 Conversation drawer toolbar control
+
+Move the toggle directly before Restart. Verify full width when closed, per-terminal state, split focus, marker navigation and stable PIDs at 1024×768 and 1440×900.
+
+## 1.5.1 Conversation drawer and notification filtering
+
+Default each pane to an open, collapsible dot drawer. Check preview, jump, reflow, independent panes and PID continuity. Default to response completion only, ignore unrecognized terminal messages, and verify opt-in status and pause alerts with existing preferences and packaged Windows tests.
+
+## 1.5.0 Conversation navigation per terminal
+
+Mark the beginning of each non-empty interactive submission in the renderer. Keep only bounded, visible previews in memory. Verify wrapped text, clear and trim, redraws, return to live output, independent split navigation, project switching without PID changes, and packaged layout at 1024×768 and 1440×900.
+
+## 1.4.0 Universal interactive terminal alerts
+
+Keep original commands and arguments. Prefer explicit events, classify stable prompts and errors, label inactivity as a pause. Check per-PTY isolation, bounded parsing, debounce and cleanup, shell prompt suppression, project filtering, bilingual preferences, test delivery and click routing in the Windows portable build.
+
+## 1.3.0 Terminal turn notifications
+
+Accept explicit local completion signals from interactive PTYs only. Verify session isolation, deduplication, bilingual opt-out persistence, background Windows alerts, click to switch projects without restarting shells, and the packaged Windows helper. Do not store prompt text or change global CLI settings.
+
+## 1.2.4 Mouse clipboard handling
+
+Route one right-click through one terminal clipboard operation. Verify duplicate context and browser paste events, separate rapid clicks, copied selections, mouse multiline confirmation, keyboard and toolbar, split isolation, and unchanged PTY ownership using an isolated Windows profile and test-only clipboard.
+
+Windows 1.2.3 reproduced duplicate writes with synthetic duplicate context events and a context event followed by native paste. A normal isolated right-click wrote once. The same tests on packaged 1.2.4 with a fixture clipboard and real CMD verified one write per gesture, distinct rapid clicks, selection copy then paste, toolbar, Ctrl+V, Ctrl+Shift+V, Shift+Insert, multiline cancellation and acceptance, single-line trailing newline handling, and separate split targets. TypeScript, lint, 13 tests and ZIP integrity passed.
+
+## 1.2.3 Workspace cleanup
+
+Consolidate project actions and terminal status, remove repeated paths, names, floating copy and redundant start controls, retain split identification and move AI settings to Settings. Verify compact and large windows, keyboard controls, PID retention, cancellation, both languages and portable archive.
+
+Verified the portable build at 1024 and 1920 pixels. Checked both languages, single-pane and split layouts, search, task and AI settings access, bulk launch, stop cancellation, project removal cancellation, project switching, three persistent PTY IDs, empty workspace, and archived ZIP integrity. TypeScript, lint and nine unit tests passed.
+
+## 1.2.2 Settings storage and locations
+
+Expose real app, launcher, workspace, project, session, history and preferences locations. Allow copy and reveal by validated identifiers. Confirm before clearing only HTTP and code caches. Verify on an isolated portable profile, including cancellation, preserved settings and PIDs, missing files, rejected arbitrary paths, Chinese and English.
+
+The 1.2.2 Windows ZIP passed integrity, type, lint and nine unit checks. Isolated packaged tests verified Chinese and English locations, clipboard path, missing history handling, rejection of arbitrary paths, cancelled and confirmed cleanup, identical workspace configuration and PTY IDs, and language and history on restart. Explorer calls were intercepted to check targets.
+
+## 1.2.1 Window settings
+
+Move language selection to a dedicated page accessible from the title bar, including an empty workspace. Preserve native window controls, mounted terminals, project selection and splits. Verify English and Chinese persistence, Escape and Back, shortcut isolation, PID stability, minimum size and maximized window.
+
+Verified on Windows using the 1.2.1 portable build and isolated profiles. The gear cleared native window controls at 1024 and 1920 pixels. Empty-state access, Back, Escape, shortcut isolation, language persistence and two panes with three stable PTY IDs passed. TypeScript, lint, nine unit tests, production build and ZIP integrity passed.
+
+## 1.2.0 M4 and bilingual UI
+
+Save structured commands and prerequisites per profile. Run only after explicit review. Check cycles, project ownership, executable and directory validation, concurrent branches, started/delay/loopback TCP/HTTP/success gates, bounded retries, cancellation and isolated output. Verify language switching and persistence without replacing terminals, Windows packaging and upgrade from v2.
+
+Verified on Windows 2026-12-18. TypeScript, lint, nine Vitest cases, production build and 254-file ZIP integrity passed. An isolated packaged Electron run verified two live shell PIDs across language changes, dependency order through a file handoff, retry after exit code 3, cancellation of a long-running task and persisted language and commands after restart. Test automation supplied confirmation responses for the fixture. Production profiles were not opened by 1.2.0.
+
+## 1.1.0 Local workspace and terminal controls
+
+Migrate a copy of v1 to a staged v2 directory. Verify atomic project revisions, backup recovery, session-only writes, monthly summaries and interrupted runs without scanning archives. Add project search, grouping and pinning. Start idle shells, confirm project stops and restarts, preserve profiles and isolate other projects. Verify on an isolated profile with TypeScript, lint, Vitest and Electron. AI and automatic execution of imported commands stay out of scope.
+
+Verified on 2026-12-18 with an isolated migration of 15 projects and 19 terminal profiles. Three storage regression tests passed. The packaged Windows runtime passed search, pinning, grouping, batch launch, restart, forced and graceful stops, cross-project PID isolation and profile persistence. ZIP integrity passed.
+
+## CMD Workspace Next 1.0.0 — independent Windows identity
+
+Use cmd-workspace-next and dev.cmdworkspace.next for an independent application. Keep the old application, processes and data untouched. Verify executable metadata, portable launcher, UI name, isolated profile and lock, workspace copy, package contents and desktop startup.
+
+2026-12-18 verification: copied and hash-checked 21 workspace files containing 15 projects and 19 terminal profiles. The sandbox-built executable failed in place. After extracting the ZIP outside the checkout, the packaged runtime started under default security settings alongside the original app. Playwright confirmed version 1.0.0, the Next title and sidebar, the independent cmd-workspace-next directory and all 15 projects. A temporary profile passed CMD input/output, normal exit, JSONL recording and JSON recovery on restart. TypeScript, lint, production compilation, ZIP and NSIS archive checks passed. The installer was not run.
+
+## M5 fix — Windows portable startup on sandbox initialization failure
+
+- Keep normal startup as the default. Surface native startup failures before Electron loads the main process. Offer a clearly labelled one-run compatibility option only on early breakpoint exit and only with consent.
+- Lock packaged navigation to bundled UI, preserve the existing userData directory and bring an existing instance forward on repeat launches.
+- Verify the portable archive, default launch, isolated compatibility launch, actual ConPTY input and output, local storage, type checking and regression tests.
+
+2026-12-18 verification: the normal Electron runtime and a minimal Electron sample both exited in sandbox::policy::Sandbox::Initialize. The outer launcher displayed a prompt on this machine. An isolated Playwright test of the packaged runtime with compatibility enabled loaded two local projects, started CMD, verified output through xterm and ConPTY, preserved the PID across project switches, and exited the shell normally. TypeScript, ESLint, 10 Vitest cases, compilation and ZIP integrity passed. Native sandbox initialization still fails here and compatibility mode requires explicit consent.
+
+## M3 replacement — approved local file persistence
+
+Replace runtime PostgreSQL, Drizzle and service configuration with versioned local JSON and JSONL under Electron userData. Keep the existing terminal, layout and credential behavior. Product upgrades remain paused.
+
+- [x] Verify fresh startup without external services, project/profile CRUD, ordering, selection and restart using mocked Electron and real IPC handlers.
+- [x] Verify serialized atomic writes, backup recovery, invalid files and stale run reconciliation.
+- [x] Verify optional read-only PostgreSQL migration preserves ownership, IDs, tasks, provider metadata and history without overwriting local data.
+- [x] Run formatting, lint, both TypeScript checks, Vitest, build and practical Electron/PTY smoke checks. Document environmental limits.
+
+2026-12-18 verification: 10 tests passed, including real file persistence and simulated desktop startup. Reopened an isolated import and compared 15 projects, 19 profiles and 92 run IDs with the source. First launch still requires choosing Import. ESLint, TypeScript and production compilation passed. Vitest and Vite used the runner config loader because esbuild could not read an ancestor directory. Changed files use LF for Git. The repository-wide CRLF formatting check still reports differences. Electron exited before startup (0x80000003) and a standalone ConPTY check exited without the expected echo. Interactive desktop validation is outstanding.
+
 ## Completed fix: Windows installer executable resources
 
 Scope: replace electron-builder 26.0.12's legacy rcedit resource editing with the resedit-based 26.11.1 release and restore the tracked application icon. Preserve Electron and application runtime behavior.

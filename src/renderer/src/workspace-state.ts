@@ -20,6 +20,8 @@ export interface TerminalTab {
 export interface WorkspaceProject extends ProjectInfo {
   remarkName: string | null
   purpose: string | null
+  pinned?: boolean
+  group?: string | null
   terminals: TerminalTab[]
   activeProfileId: string | null
 }
@@ -43,6 +45,8 @@ export function workspaceFromBootstrap(
       name: project.name,
       remarkName: project.remarkName,
       purpose: project.purpose,
+      pinned: project.pinned,
+      group: project.group,
       path: project.path,
       terminals: project.profiles.map(profileToTab),
       activeProfileId:
@@ -97,7 +101,12 @@ export function addProject(
 export function updateProjectAnnotations(
   state: WorkspaceState,
   projectId: string,
-  annotations: { remarkName: string | null; purpose: string | null },
+  annotations: {
+    remarkName: string | null
+    purpose: string | null
+    pinned?: boolean
+    group?: string | null
+  },
 ): WorkspaceState {
   return mapProject(state, projectId, (project) => ({
     ...project,

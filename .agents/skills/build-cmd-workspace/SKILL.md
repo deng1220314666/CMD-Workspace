@@ -1,16 +1,14 @@
 ---
 name: build-cmd-workspace
-description: Build or extend the CMD Workspace Electron application, including project navigation, multi-terminal UI, scheduling, and milestone delivery. Use for product features and end-to-end implementation; use narrower skills for isolated runtime or persistence work.
+description: Implement cross-layer CMD Workspace features and changes to local project data, JSON revisions or JSONL history.
 ---
 
-# Build CMD Workspace
+# CMD Workspace Next
 
-Read the repository `AGENTS.md` and `IMPLEMENTATION_PLAN.md`. Identify the active milestone from the user's request; if none is stated, implement only the earliest incomplete milestone.
+Trace the requested action from its visible entry point to the owner of the state. Choose a small change that can be verified through that same entry point.
 
-Before changing code, inspect the repository, existing package manager, current tests, and git status. Preserve working code and user changes. Prefer a vertical slice that can be run and observed over broad scaffolding.
+- For navigation or lifecycle semantics, consult the [product contract](references/product-contract.md).
+- For workspace reads, writes, upgrades and recovery, use the [storage contract](references/storage.md).
+- For a new privileged action, connect a shared request type and validator to a narrow preload method and main handler. Test a valid request and rejected input or ownership. Keep presentation-only changes in the renderer.
 
-For terminal-process work, invoke `$implement-pty-runtime`. For PostgreSQL schema or lifecycle work, invoke `$design-pgsql-persistence`. Before completion, invoke `$verify-cmd-workspace`.
-
-Use [references/product-contract.md](references/product-contract.md) when implementing navigation, terminal behavior, or scheduling semantics.
-
-Do not add deferred features unless requested. Do not silently switch frameworks or replace a real PTY with command execution mocks.
+Use the relevant milestone as context. An old unchecked box does not authorize additional product work. Preserve saved workspaces and existing PTYs when introducing a feature.

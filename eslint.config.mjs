@@ -32,8 +32,8 @@ export default tseslint.config(
   },
   {
     files: [
-      'src/{database,main,preload}/**/*.ts',
-      'drizzle.config.ts',
+      'src/{storage,main,preload}/**/*.ts',
+      'scripts/*.mjs',
       'vite.config.ts',
     ],
     languageOptions: { globals: globals.node },

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { Group, Panel, Separator, type Layout } from 'react-resizable-panels'
 import { useCallback } from 'react'
 import type { TerminalTab, WorkspaceProject } from '../workspace-state'
@@ -6,7 +7,6 @@ import type {
   TerminalLayoutNode,
 } from '../terminal-layout'
 import { CloseIcon, TerminalIcon } from './icons'
-import { terminalStatusLabel } from './terminal-status'
 
 interface TerminalSplitLayoutProps {
   project: WorkspaceProject
@@ -119,33 +119,20 @@ function TerminalPane({
     [node.profileId, onSlot],
   )
   if (!tab) return null
-  const status = terminalStatusLabel(tab.runtime?.status)
   return (
     <section
       className={`terminal-pane ${active ? 'active' : ''}`}
-      aria-label={`${tab.title} terminal pane`}
+      aria-label={tab.title + ' · ' + tr('Terminal pane')}
       onPointerDown={() => onActivate(node.id, tab.profileId)}
     >
       <header className="terminal-pane-header">
         <TerminalIcon size={13} />
         <strong>{tab.title}</strong>
-        <span className="terminal-pane-shell">
-          {tab.shell === 'cmd' ? 'Command Prompt' : 'PowerShell'}
-        </span>
-        <span
-          className={`terminal-pane-status state-${tab.runtime?.status ?? 'idle'}`}
-        >
-          <i aria-hidden="true" />
-          {status}
-          {tab.runtime?.exitCode !== undefined
-            ? ` (${tab.runtime.exitCode})`
-            : ''}
-        </span>
         <button
           className="terminal-pane-close icon-button"
           type="button"
-          aria-label={`Close ${tab.title}`}
-          title="Close terminal"
+          aria-label={`${tr('Close')} ${tab.title}`}
+          title={tr('Close terminal')}
           onClick={(event) => {
             event.stopPropagation()
             onClose(tab)
@@ -157,9 +144,9 @@ function TerminalPane({
       <div className="terminal-pane-content" ref={assignSlot}>
         {!tab.runtime && (
           <div className="terminal-pane-empty">
-            <span>Process not running</span>
+            <span>{tr('Process not running')}</span>
             <button type="button" onClick={() => onStart(tab)}>
-              Start
+              {tr('Start')}
             </button>
           </div>
         )}

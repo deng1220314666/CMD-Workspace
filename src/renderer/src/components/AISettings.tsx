@@ -1,3 +1,4 @@
+import { language, tr } from '../i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type {
   AIConnectionTestResult,
@@ -100,15 +101,15 @@ export function AISettings({ open, onClose, onError }: Props) {
       >
         <header className="ai-settings-header">
           <div>
-            <p className="eyebrow">SETTINGS</p>
-            <h2 id="ai-settings-title">AI Providers</h2>
+            <p className="eyebrow">{tr('SETTINGS')}</p>
+            <h2 id="ai-settings-title">{tr('AI Providers')}</h2>
           </div>
           <button type="button" onClick={onClose}>
-            Close
+            {tr('Close')}
           </button>
         </header>
         <div className="ai-settings-body">
-          <nav className="ai-provider-list" aria-label="AI providers">
+          <nav className="ai-provider-list" aria-label={tr('AI providers')}>
             {providers.map((item) => (
               <button
                 type="button"
@@ -132,7 +133,7 @@ export function AISettings({ open, onClose, onError }: Props) {
                 setResult(null)
               }}
             >
-              + New provider
+              {tr('+ New provider')}
             </button>
           </nav>
           <form
@@ -140,7 +141,7 @@ export function AISettings({ open, onClose, onError }: Props) {
             onSubmit={(event) => void save(event)}
           >
             <label>
-              <span>Name</span>
+              <span>{tr('Name')}</span>
               <input
                 required
                 maxLength={120}
@@ -151,7 +152,7 @@ export function AISettings({ open, onClose, onError }: Props) {
               />
             </label>
             <label>
-              <span>Provider</span>
+              <span>{tr('Provider')}</span>
               <select
                 value={draft.type}
                 onChange={(event) => {
@@ -167,11 +168,13 @@ export function AISettings({ open, onClose, onError }: Props) {
                 }}
               >
                 <option value="openai">OpenAI</option>
-                <option value="openai-compatible">OpenAI Compatible</option>
+                <option value="openai-compatible">
+                  {tr('OpenAI Compatible')}
+                </option>
               </select>
             </label>
             <label>
-              <span>Base URL</span>
+              <span>{tr('Base URL')}</span>
               <input
                 required
                 disabled={draft.type === 'openai'}
@@ -182,12 +185,12 @@ export function AISettings({ open, onClose, onError }: Props) {
               />
             </label>
             <label>
-              <span>Model</span>
+              <span>{tr('Model')}</span>
               <input
                 required
                 maxLength={200}
                 value={draft.model}
-                placeholder="Model identifier"
+                placeholder={tr('Model identifier')}
                 onChange={(event) =>
                   setDraft({ ...draft, model: event.target.value })
                 }
@@ -195,7 +198,7 @@ export function AISettings({ open, onClose, onError }: Props) {
             </label>
             <label>
               <span>
-                API key{' '}
+                {tr('API key')}{' '}
                 {selected?.credentialStatus === 'configured' && '(configured)'}
               </span>
               <input
@@ -204,13 +207,13 @@ export function AISettings({ open, onClose, onError }: Props) {
                 autoComplete="new-password"
                 placeholder={
                   selected?.credentialStatus === 'configured'
-                    ? 'Leave blank to keep current key'
-                    : 'Enter API key'
+                    ? tr('Leave blank to keep current key')
+                    : tr('Enter API key')
                 }
               />
             </label>
             <label>
-              <span>Timeout (seconds)</span>
+              <span>{tr('Timeout (seconds)')}</span>
               <input
                 type="number"
                 min={1}
@@ -226,7 +229,8 @@ export function AISettings({ open, onClose, onError }: Props) {
             </label>
             {selected && (
               <p className="ai-destination">
-                Requests go to <strong>{selected.destinationOrigin}</strong>
+                {tr('Requests go to')}
+                <strong>{selected.destinationOrigin}</strong>
               </p>
             )}
             {result && (
@@ -255,7 +259,7 @@ export function AISettings({ open, onClose, onError }: Props) {
                       )
                   }
                 >
-                  Delete key
+                  {tr('Delete key')}
                 </button>
               )}
               {draft.providerId && (
@@ -277,7 +281,7 @@ export function AISettings({ open, onClose, onError }: Props) {
                       .finally(() => setBusy(false))
                   }}
                 >
-                  Test Connection
+                  {tr('Test Connection')}
                 </button>
               )}
               {draft.providerId && (
@@ -286,7 +290,14 @@ export function AISettings({ open, onClose, onError }: Props) {
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    if (!window.confirm(`Delete ${draft.name}?`)) return
+                    if (
+                      !window.confirm(
+                        language() === 'zh'
+                          ? `删除 ${draft.name}？`
+                          : `Delete ${draft.name}?`,
+                      )
+                    )
+                      return
                     setBusy(true)
                     void window.cmdWorkspace.ai
                       .deleteProvider({ providerId: draft.providerId! })
@@ -307,11 +318,11 @@ export function AISettings({ open, onClose, onError }: Props) {
                       .finally(() => setBusy(false))
                   }}
                 >
-                  Delete provider
+                  {tr('Delete provider')}
                 </button>
               )}
               <button type="submit" disabled={busy}>
-                {busy ? 'Working…' : 'Save provider'}
+                {busy ? tr('Working…') : tr('Save provider')}
               </button>
             </div>
           </form>

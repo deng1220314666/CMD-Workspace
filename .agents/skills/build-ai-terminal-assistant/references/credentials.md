@@ -4,7 +4,7 @@
 
 Use the installed Electron version's supported `safeStorage` capability in the main process. Prefer asynchronous encryption/decryption APIs when available. Check availability only after the application is ready and handle temporary unavailability explicitly.
 
-Store encrypted bytes in an application-owned file beneath the Electron `userData` directory, or reuse an existing approved credential repository. Use an atomic write pattern and restrictive permissions where the platform supports them. PostgreSQL stores only a random credential ID and nonsecret metadata.
+Store encrypted bytes in an application-owned file beneath the Electron `userData` directory, or reuse an existing approved credential repository. Use an atomic write pattern and restrictive permissions where the platform supports them. Workspace JSON stores only a random credential ID and nonsecret metadata.
 
 Do not introduce an abandoned keychain dependency when Electron's built-in mechanism satisfies the supported platforms. Do not fall back silently to plaintext.
 
@@ -46,6 +46,6 @@ Search the resulting change and tests for:
 - Key literals and common prefixes.
 - Request authorization headers.
 - Renderer payloads containing secrets.
-- `console.*`, logger metadata, error serialization, telemetry, crash reports, database inserts, browser storage, Redux/Zustand persistence, snapshots, and exports.
+- `console.*`, logger metadata, error serialization, telemetry, crash reports, workspace writes, browser storage, persisted UI state, snapshots, and exports.
 
 Tests should use unmistakably fake keys and verify redaction without committing real credentials.

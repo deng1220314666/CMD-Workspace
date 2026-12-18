@@ -1,3 +1,4 @@
 interface:
-  display_name: "Design Pgsql Persistence"
-  short_description: "Help with Design Pgsql Persistence tasks"
+  display_name: "Legacy PostgreSQL export"
+  short_description: "Read-only export to a local workspace"
+  default_prompt: "Use $design-pgsql-persistence to review legacy export integrity without changing the source."

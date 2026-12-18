@@ -14,7 +14,12 @@ import type {
 } from '../shared/terminal'
 import { BoundedTerminalBuffer } from './bounded-buffer'
 
+interface Program {
+  executable: string
+  args: string[]
+}
 interface Runtime {
+  program?: Program
   id: string
   cwd: string
   shell: TerminalShell
@@ -33,6 +38,7 @@ interface Runtime {
 interface TerminalManagerOptions {
   onData: (event: TerminalDataEvent) => void
   onStatus: (event: TerminalStatusEvent) => void
+  prepareEnvironment?: (id: string, env: Record<string, string>) => void
   maxBufferBytes?: number
 }
 
@@ -44,10 +50,14 @@ export class TerminalManager {
     this.maxBufferBytes = options.maxBufferBytes ?? 1024 * 1024
   }
 
-  async create(request: TerminalCreateRequest): Promise<TerminalSnapshot> {
+  async create(
+    request: TerminalCreateRequest,
+    program?: Program,
+  ): Promise<TerminalSnapshot> {
     const cwd = await this.resolveDirectory(request.cwd)
     const runtime: Runtime = {
       id: randomUUID(),
+      program,
       cwd,
       shell: request.shell ?? 'powershell',
       cols: request.cols,
@@ -87,10 +97,11 @@ export class TerminalManager {
 
   resize(terminalId: string, cols: number, rows: number): void {
     const runtime = this.get(terminalId)
-    runtime.cols = cols
-    runtime.rows = rows
+    if (runtime.cols === cols && runtime.rows === rows) return
     if (runtime.pty && ['starting', 'running'].includes(runtime.status))
       runtime.pty.resize(cols, rows)
+    runtime.cols = cols
+    runtime.rows = rows
   }
 
   stop(terminalId: string): void {
@@ -126,11 +137,18 @@ export class TerminalManager {
     terminalId: string,
     mode: 'graceful' | 'force',
     expectedPid: number | null = null,
+  ) {
+    await this.endSession(terminalId, mode, expectedPid)
+    this.runtimes.delete(terminalId)
+  }
+  async endSession(
+    terminalId: string,
+    mode: 'graceful' | 'force',
+    expectedPid: number | null = null,
   ): Promise<void> {
     const runtime = this.get(terminalId)
     this.assertExpectedPid(runtime, expectedPid)
     if (runtime.pty) await this.terminate(runtime, mode)
-    this.runtimes.delete(terminalId)
   }
 
   dispose(): void {
@@ -140,13 +158,16 @@ export class TerminalManager {
 
   private spawn(runtime: Runtime): void {
     try {
-      const { executable, args } = this.shellCommand(runtime.shell)
+      const { executable, args } =
+        runtime.program ?? this.shellCommand(runtime.shell)
+      const env = this.stringEnvironment()
+      this.options.prepareEnvironment?.(runtime.id, env)
       const child = pty.spawn(executable, args, {
         name: 'xterm-256color',
         cols: runtime.cols,
         rows: runtime.rows,
         cwd: runtime.cwd,
-        env: this.stringEnvironment(),
+        env,
         useConpty: process.platform === 'win32',
       })
       runtime.pty = child

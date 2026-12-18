@@ -7,7 +7,7 @@ Verify the current slice plus all previously completed slices that it can affect
 - Provider settings persist without key material.
 - A key can be created, replaced, detected, used, and deleted after application restart.
 - Renderer code/state/DOM/browser storage cannot retrieve the saved key.
-- PostgreSQL, logs, telemetry, crash output, exports, IPC responses, snapshots, and errors contain no key or authorization header.
+- Workspace files, logs, telemetry, crash output, exports, IPC responses, snapshots, and errors contain no key or authorization header.
 - Secure storage unavailability has a blocking, truthful error; there is no plaintext fallback.
 - Changing a custom provider origin does not silently reuse/send the old credential.
 - Connection test handles success, invalid key, forbidden model, rate limit, timeout, network loss, cancellation, and malformed compatibility response.
@@ -53,8 +53,8 @@ Verify the current slice plus all previously completed slices that it can affect
 
 - Unit tests cover provider mapping, error sanitization, redaction, limits, URL validation, stream state, and cancellation.
 - Integration tests cover credentials across restart, provider request/stream/cancel, IPC isolation, message persistence, and terminal attachment.
-- Repository lint, type-check, tests, and production build pass.
-- Database migrations pass on a fresh database and from the prior schema.
+- Run the applicable repository checks for this change.
+- For storage changes, test fresh and upgraded local workspaces.
 - Final diff contains no automatic command execution, file-writing tools, repository-wide source scan, PTY refactor, unrelated UI redesign, MCP, or autonomous-agent behavior.
 
 ## Completion report

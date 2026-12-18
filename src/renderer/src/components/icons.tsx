@@ -145,3 +145,22 @@ export function EditIcon({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+export function SettingsIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconProps(size, className)}>
+      <path d="M9.5 3.5 10 2h4l.5 1.5.4 1.3 1.8 1 2.8-.6 2 3.5-1.9 2v2.6l1.9 2-2 3.5-2.8-.6-1.8 1-.9 2.8h-4l-.9-2.8-1.8-1-2.8.6-2-3.5 1.9-2v-2.6l-1.9-2 2-3.5 2.8.6 1.8-1z" />
+      <circle cx="12" cy="12" r="3.4" />
+    </svg>
+  )
+}
+
+export function ConversationDrawerIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...iconProps(size, className)}>
+      <rect x="2" y="3" width="20" height="18" rx="2" />
+      <path d="M14 3v18" />
+      <path d="M18 8h.1M18 12h.1M18 16h.1" strokeWidth="2.3" />
+    </svg>
+  )
+}

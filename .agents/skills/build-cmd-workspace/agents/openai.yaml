@@ -1,3 +1,4 @@
 interface:
-  display_name: "Build Cmd Workspace"
-  short_description: "Help with Build Cmd Workspace tasks"
+  display_name: "CMD Workspace Next"
+  short_description: "Project features and local JSON storage"
+  default_prompt: "Use $build-cmd-workspace to trace a project change across UI and local storage."

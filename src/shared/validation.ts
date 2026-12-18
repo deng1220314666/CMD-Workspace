@@ -52,6 +52,8 @@ export const saveSelectionSchema = z.object({
 })
 export const updateProjectAnnotationsSchema = z.object({
   projectId,
+  pinned: z.boolean().optional(),
+  group: z.string().trim().max(64).nullable().optional(),
   remarkName: z.string().trim().max(120).nullable(),
   purpose: z.string().trim().max(500).nullable(),
 })

@@ -1,13 +1,14 @@
+import { tr } from '../i18n'
 import { useRef, type KeyboardEvent } from 'react'
 import type { TerminalShell } from '../../../shared/terminal'
 import type { WorkspaceProject, TerminalTab } from '../workspace-state'
 import {
+  TerminalIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   PlusIcon,
-  TerminalIcon,
 } from './icons'
 import { terminalStatusLabel } from './terminal-status'
 
@@ -76,7 +77,7 @@ export function TerminalTabStrip({
     <div
       className="tab-strip"
       role="tablist"
-      aria-label={`${project.name} terminals`}
+      aria-label={project.name + ' · ' + tr('Local terminals')}
     >
       <div className="tab-strip-scroll">
         {project.terminals.map((tab, index) => {
@@ -93,7 +94,7 @@ export function TerminalTabStrip({
                   className="tab-rename-input"
                   autoFocus
                   value={draftTitle}
-                  aria-label="Terminal name"
+                  aria-label={tr('Terminal name')}
                   onChange={(event) => onDraftTitleChange(event.target.value)}
                   onBlur={() => onFinishRename(tab.profileId)}
                   onKeyDown={(event) => {
@@ -117,7 +118,6 @@ export function TerminalTabStrip({
                   onKeyDown={(event) => navigateTabs(event, index)}
                   onDoubleClick={() => onBeginRename(tab)}
                 >
-                  <TerminalIcon size={14} className="tab-shell-icon" />
                   <span
                     className={`status-dot state-${tab.runtime?.status ?? 'idle'}`}
                     aria-hidden="true"
@@ -130,8 +130,8 @@ export function TerminalTabStrip({
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={`Move ${tab.title} left`}
-                  title="Move terminal left"
+                  aria-label={tr('Move terminal left') + ' · ' + tab.title}
+                  title={tr('Move terminal left')}
                   disabled={index === 0}
                   onClick={() => onMove(tab, -1)}
                 >
@@ -140,8 +140,8 @@ export function TerminalTabStrip({
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={`Move ${tab.title} right`}
-                  title="Move terminal right"
+                  aria-label={tr('Move terminal right') + ' · ' + tab.title}
+                  title={tr('Move terminal right')}
                   disabled={index === project.terminals.length - 1}
                   onClick={() => onMove(tab, 1)}
                 >
@@ -150,8 +150,8 @@ export function TerminalTabStrip({
                 <button
                   className="icon-button"
                   type="button"
-                  aria-label={`Close ${tab.title}`}
-                  title="Close terminal"
+                  aria-label={`${tr('Close')} ${tab.title}`}
+                  title={tr('Close terminal')}
                   onClick={() => onClose(tab)}
                 >
                   <CloseIcon size={14} />
@@ -165,8 +165,8 @@ export function TerminalTabStrip({
         <button
           className="new-terminal-button icon-button"
           type="button"
-          aria-label="New terminal"
-          title={`New ${newTerminalShell === 'cmd' ? 'Command Prompt' : 'PowerShell'} terminal (Ctrl+Shift+N)`}
+          aria-label={tr('New terminal')}
+          title={tr('New terminal') + ' (Ctrl+Shift+N)'}
           onClick={() => onCreate()}
           disabled={busy}
         >
@@ -187,8 +187,8 @@ export function TerminalTabStrip({
           }}
         >
           <summary
-            aria-label="Choose shell for new terminal"
-            title="Choose PowerShell or Command Prompt"
+            aria-label={tr('Choose shell for new terminal')}
+            title={tr('Choose PowerShell or Command Prompt')}
           >
             <ChevronDownIcon size={13} />
           </summary>

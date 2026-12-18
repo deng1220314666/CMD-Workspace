@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import type { TerminalStatus } from '../../../shared/terminal'
 
 export const isLiveStatus = (status: TerminalStatus | undefined) =>
@@ -6,16 +7,16 @@ export const isLiveStatus = (status: TerminalStatus | undefined) =>
 export const terminalStatusLabel = (status: TerminalStatus | undefined) => {
   switch (status) {
     case 'starting':
-      return 'Starting'
+      return tr('Starting')
     case 'running':
-      return 'Running'
+      return tr('Running')
     case 'stopping':
-      return 'Stopping'
+      return tr('Stopping')
     case 'exited':
-      return 'Exited'
+      return tr('Exited')
     case 'failed':
-      return 'Failed'
+      return tr('Failed')
     default:
-      return 'Idle'
+      return tr('Idle')
   }
 }

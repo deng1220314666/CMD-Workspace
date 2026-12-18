@@ -28,6 +28,7 @@ interface PersistentTerminalSurfaceProps {
   profileId: string
   slot: HTMLDivElement | null
   container: HTMLDivElement | null
+  drawerOpen: boolean
   active: boolean
   onActivate: (profileId: string) => void
   onError: (message: string) => void
@@ -41,6 +42,7 @@ function PersistentTerminalSurface({
   slot,
   container,
   active,
+  drawerOpen,
   onActivate,
   onError,
   onHandle,
@@ -73,12 +75,18 @@ function PersistentTerminalSurface({
     const updatePosition = () => {
       const containerRect = container.getBoundingClientRect()
       const slotRect = slot.getBoundingClientRect()
-      setPosition({
-        left: slotRect.left - containerRect.left,
-        top: slotRect.top - containerRect.top,
-        width: slotRect.width,
-        height: slotRect.height,
-      })
+      const left = slotRect.left - containerRect.left
+      const top = slotRect.top - containerRect.top
+      const { width, height } = slotRect
+      setPosition((previous) =>
+        previous &&
+        previous.left === left &&
+        previous.top === top &&
+        previous.width === width &&
+        previous.height === height
+          ? previous
+          : { left, top, width, height },
+      )
     }
     const observer = new ResizeObserver(updatePosition)
     observer.observe(slot)
@@ -103,6 +111,7 @@ function PersistentTerminalSurface({
     >
       <TerminalView
         ref={assignHandle}
+        drawerOpen={drawerOpen}
         key={`${runtime.terminalId}-${generation}`}
         terminalId={runtime.terminalId}
         active={active && position !== null}
@@ -114,6 +123,7 @@ function PersistentTerminalSurface({
 }
 
 interface TerminalSurfaceRegistryProps {
+  closedDrawers: ReadonlySet<string>
   projects: WorkspaceProject[]
   activeProfileId: string | null
   slots: Map<string, HTMLDivElement>
@@ -126,7 +136,15 @@ export const TerminalSurfaceRegistry = forwardRef<
   TerminalSurfaceRegistryHandle,
   TerminalSurfaceRegistryProps
 >(function TerminalSurfaceRegistry(
-  { projects, activeProfileId, slots, onActivate, onError, onShortcut },
+  {
+    projects,
+    closedDrawers,
+    activeProfileId,
+    slots,
+    onActivate,
+    onError,
+    onShortcut,
+  },
   ref,
 ) {
   const handles = useRef(new Map<string, TerminalViewHandle>())
@@ -165,6 +183,7 @@ export const TerminalSurfaceRegistry = forwardRef<
             <PersistentTerminalSurface
               key={tab.runtime.terminalId}
               runtime={tab.runtime}
+              drawerOpen={!closedDrawers.has(tab.runtime.terminalId)}
               profileId={tab.profileId}
               slot={slots.get(tab.profileId) ?? null}
               container={container}

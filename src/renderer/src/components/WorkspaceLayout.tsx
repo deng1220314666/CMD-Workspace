@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 
 const SIDEBAR_STORAGE_KEY = 'cmd-workspace.sidebar-width'
@@ -41,7 +42,7 @@ export function WorkspaceLayout({ sidebar, children }: WorkspaceLayoutProps) {
       <div
         className="sidebar-resize-handle"
         role="separator"
-        aria-label="Resize project sidebar"
+        aria-label={tr('Resize project sidebar')}
         aria-orientation="vertical"
         aria-valuemin={MIN_SIDEBAR_WIDTH}
         aria-valuemax={MAX_SIDEBAR_WIDTH}

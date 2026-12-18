@@ -1,3 +1,4 @@
+import type { TurnEvent } from '../shared/turns'
 import { clipboard, contextBridge, ipcRenderer } from 'electron'
 import type {
   CmdWorkspaceApi,
@@ -10,6 +11,19 @@ import {
 } from '../shared/terminal'
 
 const api: CmdWorkspaceApi = {
+  settings: {
+    inspect: (projectId) => ipcRenderer.invoke('settings:inspect', projectId),
+    reveal: (request) => ipcRenderer.invoke('settings:reveal', request),
+    clearCache: () => ipcRenderer.invoke('settings:clear-cache', null),
+  },
+  tasks: {
+    active: () => ipcRenderer.invoke('tasks:active', null),
+    load: (id) => ipcRenderer.invoke('tasks:load', id),
+    save: (value) => ipcRenderer.invoke('tasks:save', value),
+    run: (value) => ipcRenderer.invoke('tasks:run', value),
+    stop: (value) => ipcRenderer.invoke('tasks:stop', value),
+    status: (id) => ipcRenderer.invoke('tasks:status', id),
+  },
   ai: {
     listProviders: () => ipcRenderer.invoke('ai:list-providers'),
     saveProvider: (request) => ipcRenderer.invoke('ai:save-provider', request),
@@ -63,7 +77,18 @@ const api: CmdWorkspaceApi = {
     stop: (request) => ipcRenderer.invoke('terminal:stop', request),
     kill: (request) => ipcRenderer.invoke('terminal:kill', request),
     restart: (request) => ipcRenderer.invoke('terminal:restart', request),
+    endSession: (request) =>
+      ipcRenderer.invoke('terminal:end-session', request),
     close: (request) => ipcRenderer.invoke('terminal:close', request),
+    configureTurns: (request) =>
+      ipcRenderer.invoke('terminal:turn-settings', request),
+    testTurns: () => ipcRenderer.invoke('terminal:test-turn', null),
+    onTurn: (listener) => {
+      const handler = (_: Electron.IpcRendererEvent, event: TurnEvent) =>
+        listener(event)
+      ipcRenderer.on('terminal:turn', handler)
+      return () => ipcRenderer.removeListener('terminal:turn', handler)
+    },
     onData: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

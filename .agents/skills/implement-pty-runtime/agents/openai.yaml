@@ -1,3 +1,4 @@
 interface:
-  display_name: "Implement Pty Runtime"
-  short_description: "Help with Implement Pty Runtime tasks"
+  display_name: "Interactive terminals"
+  short_description: "ConPTY, xterm.js and CLI notifications"
+  default_prompt: "Use $implement-pty-runtime to diagnose an interactive terminal regression."

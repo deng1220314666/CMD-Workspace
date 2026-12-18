@@ -9,3 +9,4 @@ release/
 playwright-report/
 test-results/
 /handover/
+.local-migration/

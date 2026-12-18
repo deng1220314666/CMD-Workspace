@@ -55,7 +55,7 @@ Do not add an execute button in stage three.
 Pause the slice instead of guessing when:
 
 - The installed Electron version lacks the expected credential API.
-- Existing IPC or database conventions cannot be determined.
+- Existing IPC or local storage conventions cannot be determined.
 - The product must support shared/team API keys instead of bring-your-own-key.
 - A provider requires a protocol incompatible with the configured adapter.
 - Implementing the request would expose a key to the renderer or execute model output.

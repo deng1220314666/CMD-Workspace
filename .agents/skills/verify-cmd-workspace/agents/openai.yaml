@@ -1,3 +1,4 @@
 interface:
-  display_name: "Verify Cmd Workspace"
-  short_description: "Help with Verify Cmd Workspace tasks"
+  display_name: "Verify CMD Workspace"
+  short_description: "Windows desktop and portable build checks"
+  default_prompt: "Use $verify-cmd-workspace to verify the requested behavior in an isolated profile."

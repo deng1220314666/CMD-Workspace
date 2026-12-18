@@ -7,7 +7,7 @@
 - Sidebar range: 180px–420px
 - Terminal tab height: 36px
 - Status bar height: 24px
-- Pane dimensions should be resizable and persisted
+- Preserve pane sizes when switching projects. Check the current layout owner before changing persistence.
 
 ## Spacing
 
@@ -34,7 +34,7 @@ variables and process identifiers.
 
 Terminal font stack:
 
-`Cascadia Code, JetBrains Mono, Consolas, monospace`
+`Cascadia Mono, Consolas, monospace`
 
 ## Terminal lifecycle
 
@@ -44,6 +44,12 @@ Terminal font stack:
 - Project switching must not terminate PTY processes.
 - Layout resizing must call the xterm fit operation.
 - UI rerenders must not recreate PTY processes.
+
+## Interaction checks
+
+- Reuse the CSS custom properties in `src/renderer/src/styles.css` and the SVG components in `components/icons.tsx`. Keep compact controls, visible focus and one accent color.
+- Check toolbar actions against the selected pane. Closing the conversation drawer should return its width to the terminal and retain markers for reopening.
+- Keep translation keys in the existing i18n layer. Check long paths and both English and Chinese accessible labels.
 
 ## Project sidebar
 

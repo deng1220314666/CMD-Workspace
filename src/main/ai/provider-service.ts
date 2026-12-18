@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { PersistenceRepository } from '../../database/repository'
+import type { PersistenceRepository } from '../../storage/repository'
 import type {
   AIConnectionTestResult,
   AIErrorCode,

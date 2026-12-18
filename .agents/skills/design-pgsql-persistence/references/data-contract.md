@@ -1,14 +1,8 @@
-# Persistence contract
+# Legacy export and import
 
-- `projects`: name, normalized local path, default shell, environment references, ordering, timestamps.
-- `terminal_profiles`: project, display name, executable, arguments, working directory, startup command, environment references, auto-start, restart policy, ordering.
-- `terminal_runs`: profile, application instance ID, diagnostic OS PID, state, timestamps, exit code, error summary, optional log path.
-- `tasks`: project, profile, readiness configuration, timeout, retry policy, stop policy.
-- `task_dependencies`: task and prerequisite; reject self-dependencies and cycles.
-- `application_state`: small versioned UI preferences.
-- Normalize paths for comparison while retaining a Windows display path.
-- Use UUID keys and `timestamptz`.
-- Valid run states: starting, running, stopping, exited, failed, interrupted.
-- Retries create new run records.
-- Do not persist plaintext secrets; use OS credential storage or secret references.
+`pnpm migrate:local` compiles Electron code and runs `scripts/export-postgres.mjs`. It can load `DATABASE_URL` from `.env`. Never print the connection string. The script runs a read-only repeatable-read transaction.
 
+- Preserve IDs, project/profile ownership, ordering, display paths, normalized paths, task edges, selection, other settings, optional provider metadata and terminal run summaries. Preserve timestamp semantics when converting to JSON.
+- Verify the exported shape with `validateImport` in `src/storage/files.ts`. Reject orphaned profiles, invalid references and cycles. Test missing optional provider tables and the existing-output guard.
+- The export destination is `.local-migration/workspace-import.json`. Keep the no-overwrite guarantee. Treat exported data as private.
+- `src/main/main.ts` controls user confirmation and startup import. Verify import, cancel, start empty and existing-workspace behavior in separate disposable profiles. Validate the v1 to v2 upgrade independently from the database connection.

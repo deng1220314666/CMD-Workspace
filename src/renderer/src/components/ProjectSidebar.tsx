@@ -1,9 +1,13 @@
+import { tr } from '../i18n'
+import { Fragment, useState } from 'react'
 import type { AppInfo } from '../../../shared/terminal'
 import type { WorkspaceProject } from '../workspace-state'
-import { CloseIcon, FolderIcon, MoreIcon, PlusIcon } from './icons'
+import { FolderIcon, MoreIcon, PlusIcon } from './icons'
 import { isLiveStatus } from './terminal-status'
 
 interface ProjectSidebarProps {
+  activeRuns: string[]
+  language: string
   projects: WorkspaceProject[]
   activeProjectId: string | null
   hydrated: boolean
@@ -11,11 +15,12 @@ interface ProjectSidebarProps {
   platform: AppInfo['platform'] | undefined
   onSelectProject: (projectId: string) => void
   onEditProject: (project: WorkspaceProject) => void
-  onRemoveProject: (project: WorkspaceProject) => void
   onImportProject: () => void
 }
 
 export function ProjectSidebar({
+  activeRuns,
+  language,
   projects,
   activeProjectId,
   hydrated,
@@ -23,98 +28,175 @@ export function ProjectSidebar({
   platform,
   onSelectProject,
   onEditProject,
-  onRemoveProject,
   onImportProject,
 }: ProjectSidebarProps) {
+  const [query, setQuery] = useState('')
+  const [runningOnly, setRunningOnly] = useState(false)
+  const [sort, setSort] = useState('import')
+  const term = query.trim().toLowerCase()
+  const visible = projects
+    .map((project) => ({
+      project,
+      running: project.terminals.filter((tab) =>
+        isLiveStatus(tab.runtime?.status),
+      ).length,
+    }))
+    .filter(
+      ({ project: p, running }) =>
+        (!runningOnly || running > 0 || activeRuns.includes(p.projectId)) &&
+        [p.name, p.remarkName, p.group, p.path, p.purpose].some((value) =>
+          value?.toLowerCase().includes(term),
+        ),
+    )
+    .sort(
+      (a, b) =>
+        Number(!!b.project.pinned) - Number(!!a.project.pinned) ||
+        (a.project.group ?? '').localeCompare(b.project.group ?? '') ||
+        (sort === 'name'
+          ? (a.project.remarkName ?? a.project.name).localeCompare(
+              b.project.remarkName ?? b.project.name,
+            )
+          : 0),
+    )
   return (
     <aside className="project-sidebar">
-      <header className="sidebar-header">
-        <div className="brand-mark" aria-hidden="true">
-          <img src="./logo/logo-2.png" alt="" />
-        </div>
-        <div>
-          <strong>CMD Workspace</strong>
-          <span>Local terminals</span>
-        </div>
-      </header>
-
+      <input
+        className="project-search"
+        type="search"
+        placeholder={tr('Find project or path')}
+        aria-label={tr('Search projects')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setQuery('')
+          if (e.key === 'Enter' && visible.length)
+            onSelectProject(visible[0].project.projectId)
+        }}
+      />
       <div className="sidebar-section-label">
-        <span>Projects</span>
-        <span>{projects.length.toString().padStart(2, '0')}</span>
+        <button
+          type="button"
+          className="project-filter"
+          aria-pressed={runningOnly}
+          onClick={() => setRunningOnly(!runningOnly)}
+        >
+          {tr('Running only')}
+        </button>
+        <select
+          aria-label={tr('Sort projects')}
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="import">{tr('Added')}</option>
+          <option value="name">{tr('Name')}</option>
+        </select>
+        <span>{visible.length.toString().padStart(2, '0')}</span>
       </div>
 
-      <div className="project-list" aria-label="Imported projects">
+      <div className="project-list" aria-label={tr('Imported projects')}>
         {hydrated && projects.length === 0 && (
           <div className="project-list-empty">
             <FolderIcon size={22} />
-            <p>No local projects yet</p>
+            <p>{tr('No local projects yet')}</p>
           </div>
         )}
-        {projects.map((project) => {
-          const running = project.terminals.filter((tab) =>
-            isLiveStatus(tab.runtime?.status),
-          ).length
+        {projects.length > 0 && !visible.length && (
+          <button
+            className="clear-filter"
+            onClick={() => {
+              setQuery('')
+              setRunningOnly(false)
+            }}
+          >
+            {tr('No matches · Clear filters')}
+          </button>
+        )}
+        {visible.map(({ project, running }, i) => {
+          const previous = visible[i - 1]?.project
+          const heading =
+            !previous ||
+            !!previous.pinned !== !!project.pinned ||
+            previous.group !== project.group
           const displayName = project.remarkName ?? project.name
           const active = project.projectId === activeProjectId
           return (
-            <div
-              key={project.projectId}
-              className={`project-row-shell ${active ? 'active' : ''}`}
-            >
-              <button
-                className="project-row"
-                title={`${project.name}\n${project.path}`}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => onSelectProject(project.projectId)}
-              >
-                <span className="project-glyph" aria-hidden="true">
-                  {displayName.slice(0, 1).toUpperCase()}
-                </span>
-                <span className="project-copy">
-                  <strong>{displayName}</strong>
-                  <small>{project.purpose ?? project.name}</small>
-                </span>
-                <span
-                  className={`running-count ${running === 0 ? 'idle' : ''}`}
-                  title={`${running} live terminals`}
-                  aria-label={`${running} live terminals`}
-                >
-                  {running}
-                </span>
-              </button>
-              <button
-                className="project-edit-button icon-button"
-                aria-label={`Edit ${displayName}`}
-                title="Edit project info"
-                onClick={() => onEditProject(project)}
-              >
-                <MoreIcon size={16} />
-              </button>
-              {active && (
-                <button
-                  className="project-remove-button icon-button"
-                  aria-label={`Remove ${displayName} from workspace`}
-                  title="Remove from workspace"
-                  onClick={() => onRemoveProject(project)}
-                >
-                  <CloseIcon size={13} />
-                </button>
+            <Fragment key={project.projectId}>
+              {heading && (
+                <div className="project-group">
+                  {project.pinned ? tr('★ Pinned · ') : ''}
+                  {project.group || tr('Projects')}
+                </div>
               )}
-            </div>
+              <div className={`project-row-shell ${active ? 'active' : ''}`}>
+                <button
+                  className="project-row"
+                  title={`${project.name}\n${project.path}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onSelectProject(project.projectId)}
+                >
+                  <span className="project-glyph" aria-hidden="true">
+                    {displayName.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="project-copy">
+                    <strong>{displayName}</strong>
+                    {(activeRuns.includes(project.projectId) ||
+                      project.purpose ||
+                      displayName !== project.name) && (
+                      <small>
+                        {activeRuns.includes(project.projectId)
+                          ? language === 'zh'
+                            ? '● 任务运行中'
+                            : '● Tasks running'
+                          : (project.purpose ?? project.name)}
+                      </small>
+                    )}
+                  </span>
+                  <span
+                    className={`running-count ${running === 0 ? 'idle' : ''}`}
+                    title={
+                      language === 'zh'
+                        ? `${running} 个运行中的终端`
+                        : `${running} live terminals`
+                    }
+                    aria-label={
+                      language === 'zh'
+                        ? `${running} 个运行中的终端`
+                        : `${running} live terminals`
+                    }
+                  >
+                    {running}
+                  </span>
+                </button>
+                <button
+                  className="project-edit-button icon-button"
+                  aria-label={
+                    language === 'zh'
+                      ? `编辑 ${displayName}`
+                      : `Edit ${displayName}`
+                  }
+                  title={tr('Edit project info')}
+                  onClick={() => onEditProject(project)}
+                >
+                  <MoreIcon size={16} />
+                </button>
+              </div>
+            </Fragment>
           )
         })}
       </div>
 
-      <button
-        className="import-button"
-        onClick={onImportProject}
-        disabled={busy}
-      >
-        <PlusIcon size={14} />
-        <span>Import project</span>
-      </button>
+      {projects.length > 0 && (
+        <button
+          className="import-button"
+          onClick={onImportProject}
+          disabled={busy}
+        >
+          <PlusIcon size={14} />
+          <span>{tr('Import project')}</span>
+        </button>
+      )}
       <footer className="sidebar-footer">
-        {platform === 'win32' ? 'Windows / ConPTY / PostgreSQL' : platform}
+        {platform === 'win32' ? tr('Windows / ConPTY / Local files') : platform}
       </footer>
     </aside>
   )

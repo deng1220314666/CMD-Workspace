@@ -41,7 +41,7 @@ Reject or idempotently return duplicate live request IDs. A stale event must not
 ## Persistence ordering
 
 - Create the user message and pending assistant message before starting the provider request.
-- Append/buffer deltas without one database write per token.
+- Append/buffer deltas without one disk write per token.
 - Flush periodically or at terminal state.
 - On application crash/restart, convert pending/streaming messages to interrupted.
 - Do not persist secret-bearing raw requests or headers.

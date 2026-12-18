@@ -2,7 +2,7 @@
 
 ## Persistence
 
-Follow the existing PostgreSQL/Drizzle naming, UUID, migration, repository, transaction, and timestamp conventions. Extend rather than replace existing data access.
+Use the main-process repository in `src/storage`. Preserve UUIDs, ownership, atomic JSON revisions, schema validation and existing timestamps. Treat the following entities as design options for explicitly requested assistant work.
 
 Likely durable entities:
 
@@ -12,7 +12,7 @@ Likely durable entities:
 - Context attachment metadata: source terminal/project, kind, line/byte count, redaction count, optional retention flag.
 - Usage records only if the product displays usage; label provider-reported estimates accurately.
 
-Never store API keys, authorization headers, raw SDK errors, or credential ciphertext in PostgreSQL when credentials are device-local. Do not persist full terminal attachments by default. Use forward migrations and test both fresh install and upgrade.
+Never store API keys, authorization headers, raw SDK errors, or credential ciphertext in workspace files. Do not persist full terminal attachments by default. Use versioned file upgrades and test both fresh install and upgrade.
 
 On restart, pending/streaming messages become `interrupted`. Do not claim a remote request is still active without verified recovery.
 

@@ -1,3 +1,4 @@
+import type { TurnSettings, TurnEvent } from './turns'
 export const TERMINAL_DATA_CHANNEL = 'terminal:data'
 export const TERMINAL_STATUS_CHANNEL = 'terminal:status'
 
@@ -79,7 +80,11 @@ export interface TerminalApi {
   stop(request: TerminalIdRequest): Promise<void>
   kill(request: TerminalIdRequest): Promise<void>
   restart(request: TerminalRestartRequest): Promise<TerminalSnapshot>
+  endSession(request: TerminalCloseRequest): Promise<void>
   close(request: TerminalCloseRequest): Promise<void>
+  configureTurns(request: TurnSettings): Promise<void>
+  testTurns(): Promise<void>
+  onTurn(listener: (event: TurnEvent) => void): () => void
   onData(listener: (event: TerminalDataEvent) => void): () => void
   onStatus(listener: (event: TerminalStatusEvent) => void): () => void
 }
@@ -87,8 +92,8 @@ export interface TerminalApi {
 export interface AppInfo {
   platform: string
   homeDirectory: string
-  environmentError: string | null
-  databaseError: string | null
+  storageWarning: string | null
+  storageError: string | null
 }
 
 export interface ProjectInfo {
@@ -107,6 +112,8 @@ export interface ClipboardApi {
 }
 
 export interface CmdWorkspaceApi {
+  settings: import('./settings').SettingsApi
+  tasks: import('./tasks').TaskApi
   ai: import('./ai').AIProviderApi
   terminal: TerminalApi
   project: ProjectApi

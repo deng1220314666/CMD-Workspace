@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/database", "src/main", "src/preload", "src/shared"]
+  "include": ["src/storage", "src/main", "src/preload", "src/shared"]
 }

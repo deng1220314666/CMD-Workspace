@@ -1,3 +1,6 @@
+import { WindowFrame } from './components/WindowFrame'
+import { TaskPanel } from './components/TaskPanel'
+import { tr, language, setLanguage, message } from './i18n'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   AppInfo,
@@ -9,7 +12,7 @@ import { ProjectSidebar } from './components/ProjectSidebar'
 import { TerminalWorkspace } from './components/TerminalWorkspace'
 import { isLiveStatus } from './components/terminal-status'
 import { WorkspaceLayout } from './components/WorkspaceLayout'
-import { AISettings } from './components/AISettings'
+import { ChevronDownIcon } from './components/icons'
 import {
   addProfile,
   addProject,
@@ -39,6 +42,8 @@ interface ProjectEditor {
   projectId: string
   remarkName: string
   purpose: string
+  group: string
+  pinned: boolean
 }
 
 interface PendingProjectRemoval {
@@ -47,6 +52,28 @@ interface PendingProjectRemoval {
 }
 
 export function App() {
+  const [locale, changeLanguage] = useState(language)
+  const [activeRuns, setActiveRuns] = useState<string[]>([])
+  useEffect(() => {
+    let disposed = false
+    const refresh = () => {
+      void window.cmdWorkspace.tasks
+        .active()
+        .then((ids) => {
+          if (!disposed)
+            setActiveRuns((old) => (old.join() === ids.join() ? old : ids))
+        })
+        .catch(() => {})
+    }
+    refresh()
+    const timer = setInterval(refresh, 1200)
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
+  }, [])
+  const [tasksOpen, showTasks] = useState(false)
+
   const [workspace, setWorkspace] = useState(emptyWorkspace)
   const [hydrated, setHydrated] = useState(false)
   const [persistenceReady, setPersistenceReady] = useState(false)
@@ -55,11 +82,15 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
+  const [batch, setBatch] = useState<{
+    kind: 'Stop' | 'Restart'
+    name: string
+    tabs: TerminalTab[]
+  } | null>(null)
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
   const [projectEditor, setProjectEditor] = useState<ProjectEditor | null>(null)
   const [pendingProjectRemoval, setPendingProjectRemoval] =
     useState<PendingProjectRemoval | null>(null)
-  const [aiSettingsOpen, setAISettingsOpen] = useState(false)
   const reportError = useCallback((message: string) => setError(message), [])
 
   const activeProject = useMemo(
@@ -69,10 +100,6 @@ export function App() {
       ) ?? null,
     [workspace],
   )
-  const activeTab =
-    activeProject?.terminals.find(
-      (tab) => tab.profileId === activeProject.activeProfileId,
-    ) ?? null
   const selectionSignature = JSON.stringify(selectionFromWorkspace(workspace))
 
   useEffect(() => {
@@ -91,7 +118,7 @@ export function App() {
       .then(async (info) => {
         if (!active) return
         setAppInfo(info)
-        if (info.databaseError || info.environmentError) {
+        if (info.storageError) {
           setHydrated(true)
           return
         }
@@ -120,7 +147,7 @@ export function App() {
         .catch((reason: unknown) =>
           setError(reason instanceof Error ? reason.message : String(reason)),
         )
-    }, 150)
+    }, 300)
     return () => window.clearTimeout(timer)
   }, [hydrated, persistenceReady, selectionSignature])
 
@@ -202,6 +229,20 @@ export function App() {
     setBusy(true)
     setError(null)
     try {
+      if ((await window.cmdWorkspace.tasks.active()).includes(projectId))
+        throw new Error('Stop project tasks first')
+      const commands = await window.cmdWorkspace.tasks.load(projectId)
+      if (commands.some((c) => c.dependencies.includes(tab.profileId)))
+        throw new Error('Remove task dependencies first')
+      if (
+        commands.some((c) => c.profileId === tab.profileId) &&
+        !window.confirm(
+          locale === 'zh'
+            ? '删除终端及其启动任务？'
+            : 'Delete terminal and its task?',
+        )
+      )
+        return
       if (tab.runtime)
         await window.cmdWorkspace.terminal.close({
           terminalId: tab.runtime.terminalId,
@@ -216,7 +257,8 @@ export function App() {
       )
       setPendingAction(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setPendingAction(null)
+      setError(message(reason))
     } finally {
       setBusy(false)
     }
@@ -228,29 +270,63 @@ export function App() {
     else void performClose(projectId, tab, 'graceful')
   }
 
+  const launch = async (tab: TerminalTab) => {
+    if (!tab.runtime) {
+      await startTerminal(tab)
+    } else {
+      const runtime = await window.cmdWorkspace.terminal.restart({
+        terminalId: tab.runtime.terminalId,
+        expectedPid: tab.runtime.pid,
+      })
+      setWorkspace((current) => attachRuntime(current, tab.profileId, runtime))
+    }
+  }
   const performRestart = async (tab: TerminalTab) => {
     setBusy(true)
     setError(null)
     try {
-      if (!tab.runtime) {
-        await startTerminal(tab)
-      } else {
-        const runtime = await window.cmdWorkspace.terminal.restart({
-          terminalId: tab.runtime.terminalId,
-          expectedPid: tab.runtime.pid,
-        })
-        setWorkspace((current) =>
-          attachRuntime(current, tab.profileId, runtime),
-        )
-      }
+      await launch(tab)
       setPendingAction(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(String(reason))
     } finally {
       setBusy(false)
     }
   }
-
+  const live =
+    activeProject?.terminals.filter((tab) =>
+      isLiveStatus(tab.runtime?.status),
+    ) ?? []
+  const idle =
+    activeProject?.terminals.filter(
+      (tab) => !isLiveStatus(tab.runtime?.status),
+    ) ?? []
+  const runBatch = async (tabs: TerminalTab[], mode?: TerminalCloseMode) => {
+    if (busy) return
+    setBusy(true)
+    setBatch(null)
+    setPendingAction(null)
+    setError(null)
+    const failures: string[] = []
+    try {
+      for (const tab of tabs) {
+        try {
+          if (mode && tab.runtime)
+            await window.cmdWorkspace.terminal.endSession({
+              terminalId: tab.runtime.terminalId,
+              expectedPid: tab.runtime.pid,
+              mode,
+            })
+          else await launch(tab)
+        } catch (error) {
+          failures.push(tab.title + ' — ' + String(error))
+        }
+      }
+      if (failures.length) setError(failures.join(' • '))
+    } finally {
+      setBusy(false)
+    }
+  }
   const requestRestart = (projectId: string, tab: TerminalTab) => {
     if (isLiveStatus(tab.runtime?.status))
       setPendingAction({ kind: 'restart', projectId, tab })
@@ -309,16 +385,22 @@ export function App() {
     setError(null)
     const remarkName = projectEditor.remarkName.trim() || null
     const purpose = projectEditor.purpose.trim() || null
+    const attributes = {
+      group: projectEditor.group.trim() || null,
+      pinned: projectEditor.pinned,
+    }
     try {
       await window.cmdWorkspace.persistence.updateProjectAnnotations({
         projectId: projectEditor.projectId,
         remarkName,
         purpose,
+        ...attributes,
       })
       setWorkspace((current) =>
         updateProjectAnnotations(current, projectEditor.projectId, {
           remarkName,
           purpose,
+          ...attributes,
         }),
       )
       setProjectEditor(null)
@@ -344,6 +426,10 @@ export function App() {
     setBusy(true)
     setError(null)
     try {
+      if (
+        (await window.cmdWorkspace.tasks.active()).includes(project.projectId)
+      )
+        throw new Error('Stop project tasks first')
       for (const tab of project.terminals) {
         if (!tab.runtime) continue
         await window.cmdWorkspace.terminal.close({
@@ -358,20 +444,23 @@ export function App() {
       setWorkspace((current) => removeProject(current, project.projectId))
       setPendingProjectRemoval(null)
     } catch (reason) {
+      setPendingProjectRemoval(null)
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
       setBusy(false)
     }
   }
 
-  return (
+  const workspaceView = (
     <WorkspaceLayout
       sidebar={
         <ProjectSidebar
+          activeRuns={activeRuns}
+          language={locale}
           projects={workspace.projects}
           activeProjectId={workspace.activeProjectId}
           hydrated={hydrated}
-          busy={busy}
+          busy={busy || !!appInfo?.storageError}
           platform={appInfo?.platform}
           onSelectProject={(projectId) =>
             setWorkspace((current) => selectProject(current, projectId))
@@ -381,86 +470,145 @@ export function App() {
               projectId: project.projectId,
               remarkName: project.remarkName ?? '',
               purpose: project.purpose ?? '',
+              group: project.group ?? '',
+              pinned: project.pinned ?? false,
             })
           }
-          onRemoveProject={requestProjectRemoval}
           onImportProject={() => void importProject()}
         />
       }
     >
       <section className="workbench">
-        {(appInfo?.databaseError ?? appInfo?.environmentError) && (
+        {(appInfo?.storageError ?? appInfo?.storageWarning) && (
           <div className="environment-note">
-            {appInfo?.databaseError ?? appInfo?.environmentError}
+            {appInfo?.storageError ?? appInfo?.storageWarning}
           </div>
         )}
         {error && (
           <div className="error-banner" role="alert">
-            <span>{error}</span>
-            <button onClick={() => setError(null)}>Dismiss</button>
+            <span>{message(error)}</span>
+            <button onClick={() => setError(null)}>{tr('Dismiss')}</button>
           </div>
         )}
 
         {!hydrated ? (
           <div className="empty-workspace">
-            <p className="eyebrow">LOADING WORKSPACE</p>
-            <h1>Reading PostgreSQL configuration…</h1>
+            <p className="eyebrow">{tr('LOADING WORKSPACE')}</p>
+            <h1>{tr('Reading local workspace…')}</h1>
+          </div>
+        ) : appInfo?.storageError ? (
+          <div className="empty-workspace">
+            <h1>{tr('Local workspace unavailable')}</h1>
+            <p>
+              {tr('Check the workspace files and restart CMD Workspace Next.')}
+            </p>
           </div>
         ) : !activeProject ? (
           <div className="empty-workspace">
-            <p className="eyebrow">NO PROJECT ATTACHED</p>
-            <h1>Bring a local project into focus.</h1>
+            <p className="eyebrow">{tr('NO PROJECT ATTACHED')}</p>
+            <h1>{tr('Bring a local project into focus.')}</h1>
             <p>
-              Projects and terminal profiles persist across app restarts. Live
-              processes do not.
+              {tr(
+                'Projects and terminal profiles persist across app restarts. Live processes do not.',
+              )}
             </p>
             <button
               className="primary-button"
               onClick={() => void importProject()}
               disabled={busy}
             >
-              Import project
+              {tr('Import project')}
             </button>
           </div>
         ) : (
           <>
             <header className="topbar">
               <div className="project-heading">
-                <p className="eyebrow">
-                  {activeProject.remarkName
-                    ? activeProject.name
-                    : 'LOCAL PROJECT'}
-                </p>
-                <h1>{activeProject.remarkName ?? activeProject.name}</h1>
-                {activeProject.purpose && (
-                  <p className="project-purpose">{activeProject.purpose}</p>
-                )}
-                <p>{activeProject.path}</p>
+                <h1 title={activeProject.remarkName ?? activeProject.name}>
+                  {activeProject.remarkName ?? activeProject.name}
+                </h1>
+                <p title={activeProject.path}>{activeProject.path}</p>
               </div>
-              <div className="session-readout">
-                <button
-                  className="ai-settings-trigger"
-                  type="button"
-                  onClick={() => setAISettingsOpen(true)}
-                >
-                  AI Settings
-                </button>
-                <div>
-                  <span>Process</span>
-                  <strong>PID {activeTab?.runtime?.pid ?? '—'}</strong>
-                </div>
-                <div>
-                  <span>Status</span>
-                  <strong
-                    className={`state-${activeTab?.runtime?.status ?? 'idle'}`}
+              <div className="project-controls">
+                {activeProject.terminals.length > 0 && (
+                  <button
+                    className="task-open"
+                    disabled={busy}
+                    onClick={() => showTasks(true)}
                   >
-                    <i aria-hidden="true" />
-                    {activeTab?.runtime?.status ?? 'idle'}
-                  </strong>
-                </div>
+                    {activeRuns.includes(activeProject.projectId)
+                      ? locale === 'zh'
+                        ? '任务运行中'
+                        : 'Tasks • Live'
+                      : locale === 'zh'
+                        ? '启动任务'
+                        : 'Tasks'}
+                  </button>
+                )}
+                {activeProject.terminals.length > 1 && (
+                  <details
+                    key={activeProject.projectId}
+                    className="batch-actions"
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget))
+                        event.currentTarget.open = false
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.currentTarget.open = false
+                        event.currentTarget.querySelector('summary')?.focus()
+                      }
+                    }}
+                  >
+                    <summary>
+                      {locale === 'zh' ? '批量操作' : 'Bulk actions'}
+                      <ChevronDownIcon size={14} />
+                    </summary>
+                    <div
+                      className="batch-options"
+                      onClick={(event) => {
+                        if (event.target instanceof HTMLButtonElement)
+                          event.currentTarget.closest('details')!.open = false
+                      }}
+                    >
+                      <button
+                        disabled={busy || !idle.length}
+                        onClick={() => void runBatch(idle)}
+                        title={tr(
+                          'Open idle shells without running saved commands',
+                        )}
+                      >
+                        {locale === 'zh'
+                          ? '启动空闲终端'
+                          : 'Start idle terminals'}{' '}
+                        ({idle.length})
+                      </button>
+                      {(['Restart', 'Stop'] as const).map((kind) => (
+                        <button
+                          key={kind}
+                          disabled={busy || !live.length}
+                          onClick={() =>
+                            setBatch({
+                              kind,
+                              name:
+                                activeProject.remarkName ?? activeProject.name,
+                              tabs: live,
+                            })
+                          }
+                        >
+                          {locale === 'zh'
+                            ? kind === 'Restart'
+                              ? '重启运行中的终端'
+                              : '停止运行中的终端'
+                            : kind + ' live terminals'}{' '}
+                          ({live.length})
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                )}
               </div>
             </header>
-
             <TerminalWorkspace
               projects={workspace.projects}
               project={activeProject}
@@ -496,6 +644,53 @@ export function App() {
         )}
       </section>
 
+      {batch && (
+        <div className="modal-backdrop">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="batch-title"
+            className="confirm-dialog"
+          >
+            <p className="eyebrow">{batch.name}</p>
+            <h2 id="batch-title">
+              {tr(batch.kind)} {batch.tabs.length} {tr('live terminals?')}
+            </h2>
+            <p>
+              {tr(
+                'Saved profiles will stay. Force termination ends process trees and may lose unsaved work.',
+              )}
+            </p>
+            <ul className="batch-list">
+              {batch.tabs.map((tab) => (
+                <li key={tab.profileId}>
+                  {tab.title} · PID {tab.runtime?.pid}
+                </li>
+              ))}
+            </ul>
+            <div className="dialog-actions">
+              <button onClick={() => setBatch(null)}>{tr('Cancel')}</button>
+              {batch.kind === 'Stop' && (
+                <button onClick={() => void runBatch(batch.tabs, 'graceful')}>
+                  {tr('Stop gracefully')}
+                </button>
+              )}
+              <button
+                className="danger-button"
+                onClick={() =>
+                  void runBatch(
+                    batch.tabs,
+                    batch.kind === 'Stop' ? 'force' : undefined,
+                  )
+                }
+              >
+                {tr('Force')}{' '}
+                {locale === 'zh' ? tr(batch.kind) : batch.kind.toLowerCase()}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {pendingAction && pendingAction.tab.runtime && (
         <div className="modal-backdrop" role="presentation">
           <div
@@ -504,24 +699,33 @@ export function App() {
             aria-modal="true"
             aria-labelledby="confirm-title"
           >
-            <p className="eyebrow">PROCESS CONFIRMATION</p>
+            <p className="eyebrow">{tr('PROCESS CONFIRMATION')}</p>
             <h2 id="confirm-title">
               {pendingAction.kind === 'close'
-                ? `Close ${pendingAction.tab.title}?`
-                : `Restart ${pendingAction.tab.title}?`}
+                ? `${tr('Close')} ${pendingAction.tab.title}?`
+                : `${tr('Restart')} ${pendingAction.tab.title}?`}
             </h2>
             <p>
-              PID {pendingAction.tab.runtime.pid ?? '—'} is still running.{' '}
+              PID {pendingAction.tab.runtime.pid ?? '—'}{' '}
+              {tr('is still running.')}{' '}
               {pendingAction.kind === 'close'
-                ? 'Closing also removes its saved profile.'
-                : 'Restarting creates a new run record and PID.'}
+                ? tr('Closing also removes its saved profile.')
+                : tr('Restarting creates a new run record and PID.')}
             </p>
             <div className="dialog-actions">
               <button onClick={() => setPendingAction(null)} disabled={busy}>
-                Cancel
+                {tr('Cancel')}
               </button>
               {pendingAction.kind === 'close' ? (
                 <>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void runBatch([pendingAction.tab], 'graceful')
+                    }
+                  >
+                    {tr('Stop &amp; keep')}
+                  </button>
                   <button
                     onClick={() =>
                       void performClose(
@@ -532,7 +736,7 @@ export function App() {
                     }
                     disabled={busy}
                   >
-                    Stop gracefully
+                    {tr('Stop gracefully')}
                   </button>
                   <button
                     className="danger-button"
@@ -545,7 +749,7 @@ export function App() {
                     }
                     disabled={busy}
                   >
-                    Force close
+                    {tr('Force close')}
                   </button>
                 </>
               ) : (
@@ -554,7 +758,7 @@ export function App() {
                   onClick={() => void performRestart(pendingAction.tab)}
                   disabled={busy}
                 >
-                  Restart terminal
+                  {tr('Restart terminal')}
                 </button>
               )}
             </div>
@@ -570,22 +774,24 @@ export function App() {
             aria-modal="true"
             aria-labelledby="remove-project-title"
           >
-            <p className="eyebrow">REMOVE FROM WORKSPACE</p>
+            <p className="eyebrow">{tr('REMOVE FROM WORKSPACE')}</p>
             <h2 id="remove-project-title">
-              Remove{' '}
+              {tr('Remove')}{' '}
               {pendingProjectRemoval.project.remarkName ??
                 pendingProjectRemoval.project.name}
               ?
             </h2>
             <p>
-              This removes the project and its saved terminal configuration from
-              CMD Workspace. It will not delete or modify any folder or file on
-              disk.
+              {tr(
+                'This removes the project and its saved terminal configuration from CMD Workspace Next. It will not delete or modify any folder or file on disk.',
+              )}
             </p>
             {pendingProjectRemoval.liveTerminalCount > 0 && (
               <p className="dialog-warning">
-                {pendingProjectRemoval.liveTerminalCount} terminal process(es)
-                are running and must be stopped before removal.
+                {pendingProjectRemoval.liveTerminalCount}{' '}
+                {tr(
+                  'terminal process(es) are running and must be stopped before removal.',
+                )}
               </p>
             )}
             <div className="dialog-actions">
@@ -594,7 +800,7 @@ export function App() {
                 onClick={() => setPendingProjectRemoval(null)}
                 disabled={busy}
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               {pendingProjectRemoval.liveTerminalCount > 0 && (
                 <button
@@ -602,7 +808,7 @@ export function App() {
                   onClick={() => void performProjectRemoval('graceful')}
                   disabled={busy}
                 >
-                  Stop gracefully and remove
+                  {tr('Stop gracefully and remove')}
                 </button>
               )}
               <button
@@ -618,8 +824,8 @@ export function App() {
                 disabled={busy}
               >
                 {pendingProjectRemoval.liveTerminalCount > 0
-                  ? 'Force stop and remove'
-                  : 'Remove from workspace'}
+                  ? tr('Force stop and remove')
+                  : tr('Remove from workspace')}
               </button>
             </div>
           </div>
@@ -635,15 +841,45 @@ export function App() {
               void saveProjectAnnotations()
             }}
           >
-            <p className="eyebrow">PROJECT NOTES</p>
-            <h2>Describe this project</h2>
+            <p className="eyebrow">{tr('PROJECT NOTES')}</p>
+            <h2>{tr('Project details')}</h2>
             <label>
-              <span>Remark name</span>
+              <span>{tr('Group')}</span>
+              <input
+                list="project-groups"
+                maxLength={64}
+                placeholder={tr('Optional group')}
+                value={projectEditor.group}
+                onChange={(e) =>
+                  setProjectEditor({ ...projectEditor, group: e.target.value })
+                }
+              />
+            </label>
+            <datalist id="project-groups">
+              {Array.from(new Set(workspace.projects.map((p) => p.group))).map(
+                (group) => group && <option key={group} value={group} />,
+              )}
+            </datalist>
+            <label className="pin-project">
+              <input
+                type="checkbox"
+                checked={projectEditor.pinned}
+                onChange={(e) =>
+                  setProjectEditor({
+                    ...projectEditor,
+                    pinned: e.target.checked,
+                  })
+                }
+              />
+              {tr('Pin to top')}
+            </label>
+            <label>
+              <span>{tr('Remark name')}</span>
               <input
                 autoFocus
                 maxLength={120}
                 value={projectEditor.remarkName}
-                placeholder="e.g. Payment API"
+                placeholder={tr('e.g. Payment API')}
                 onChange={(event) =>
                   setProjectEditor({
                     ...projectEditor,
@@ -653,12 +889,14 @@ export function App() {
               />
             </label>
             <label>
-              <span>What is this project for?</span>
+              <span>{tr('What is this project for?')}</span>
               <textarea
                 maxLength={500}
                 rows={4}
                 value={projectEditor.purpose}
-                placeholder="A short description shown in the project list"
+                placeholder={tr(
+                  'A short description shown in the project list',
+                )}
                 onChange={(event) =>
                   setProjectEditor({
                     ...projectEditor,
@@ -669,24 +907,65 @@ export function App() {
             </label>
             <div className="dialog-actions">
               <button
+                className="remove-from-editor"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const project = workspace.projects.find(
+                    (p) => p.projectId === projectEditor.projectId,
+                  )
+                  if (project) {
+                    setProjectEditor(null)
+                    requestProjectRemoval(project)
+                  }
+                }}
+              >
+                {tr('Remove from workspace')}
+              </button>
+              <button
                 type="button"
                 onClick={() => setProjectEditor(null)}
                 disabled={busy}
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               <button type="submit" disabled={busy}>
-                Save notes
+                {tr('Save notes')}
               </button>
             </div>
           </form>
         </div>
       )}
-      <AISettings
-        open={aiSettingsOpen}
-        onClose={() => setAISettingsOpen(false)}
-        onError={reportError}
-      />
+      {tasksOpen && activeProject && (
+        <TaskPanel
+          key={activeProject.projectId}
+          project={activeProject}
+          close={() => showTasks(false)}
+        />
+      )}
     </WorkspaceLayout>
+  )
+  return (
+    <WindowFrame
+      projects={workspace.projects}
+      onOpenTurn={(projectId, profileId) => {
+        showTasks(false)
+        setWorkspace((current) =>
+          selectTerminal(
+            selectProject(current, projectId),
+            projectId,
+            profileId,
+          ),
+        )
+      }}
+      projectId={activeProject?.projectId ?? null}
+      locale={locale}
+      onLanguage={(next) => {
+        setLanguage(next)
+        changeLanguage(next)
+      }}
+    >
+      {workspaceView}
+    </WindowFrame>
   )
 }

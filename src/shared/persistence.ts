@@ -16,6 +16,8 @@ export interface PersistedProject {
   name: string
   remarkName: string | null
   purpose: string | null
+  pinned?: boolean
+  group?: string | null
   path: string
   orderIndex: number
   profiles: PersistedTerminalProfile[]
@@ -56,6 +58,8 @@ export interface ProjectAnnotationUpdateRequest {
   projectId: string
   remarkName: string | null
   purpose: string | null
+  pinned?: boolean
+  group?: string | null
 }
 
 export interface ProjectDeleteRequest {
