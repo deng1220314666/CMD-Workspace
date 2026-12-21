@@ -3,8 +3,8 @@ import { cpSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 
 if (process.platform !== 'win32') throw new Error('Windows build host required')
-const output = process.argv[2] ?? 'release/next'
-const dest = path.resolve(output, 'CMD-Workspace-Next-portable')
+const output = process.argv[2] ?? 'release/windows'
+const dest = path.resolve(output, 'CMD-Workspace-portable')
 // NSIS places its helper next to the outer launcher, outside Electron's runtime.
 mkdirSync(path.join(dest, 'resources'), { recursive: true })
 const compiler = path.join(
@@ -20,7 +20,7 @@ execFileSync(
     '/platform:x64',
     '/reference:System.Windows.Forms.dll',
     '/win32icon:' + path.resolve('build/icon.ico'),
-    '/out:' + path.join(dest, 'CMD Workspace Next.exe'),
+    '/out:' + path.join(dest, 'CMD Workspace.exe'),
     path.resolve('scripts/PortableLauncher.cs'),
   ],
   { stdio: 'inherit' },

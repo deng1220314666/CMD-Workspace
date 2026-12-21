@@ -4,15 +4,15 @@ using System.IO;
 using System.Windows.Forms;
 using System.Reflection;
 
-[assembly: AssemblyTitle("CMD Workspace Next")]
-[assembly: AssemblyProduct("CMD Workspace Next")]
+[assembly: AssemblyTitle("CMD Workspace")]
+[assembly: AssemblyProduct("CMD Workspace")]
 [assembly: AssemblyVersion("1.0.3.0")]
 [assembly: AssemblyFileVersion("1.0.3.0")]
 [assembly: AssemblyInformationalVersion("1.0.3")]
 
 internal static class PortableLauncher
 {
-    private const string Title = "CMD Workspace Next";
+    private const string Title = "CMD Workspace";
     private const int Breakpoint = unchecked((int)0x80000003);
 
     private static int Launch(string file, bool compatibility)

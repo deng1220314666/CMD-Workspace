@@ -88,7 +88,7 @@ export function WindowFrame({
     >
       <header className="window-bar">
         <img src="./logo/logo-2.png" alt="" />
-        <strong>CMD Workspace Next</strong>
+        <strong>CMD Workspace</strong>
         <button
           ref={gear}
           type="button"
@@ -211,7 +211,7 @@ export function WindowFrame({
           const target = findTarget(id)
           if (!target && kind !== 'test') return null
           const name = !target
-            ? 'CMD Workspace Next'
+            ? 'CMD Workspace'
             : (target.project.remarkName || target.project.name) +
               ' · ' +
               target.tab.title

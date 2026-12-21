@@ -1,4 +1,4 @@
-# CMD Workspace Next
+# CMD Workspace
 
 Windows-first Electron app for local projects with multiple interactive terminals. A user must be able to switch projects and return to the same process, output and input state.
 
@@ -35,5 +35,5 @@ Use the narrowest matching project skill. Combine skills only where a change cro
 
 - Reproduce a reported bug when practical. Run focused checks, then relevant milestone checks. For application code, run `pnpm typecheck`, `pnpm lint` and relevant Vitest tests. Exercise the affected user flow in Electron when practical. For guidance-only edits, check routing, references and consistency with the code.
 - If a check fails, inspect the failure, correct the cause and rerun it. Preserve the original assertion unless evidence shows the expectation was wrong. Report intermittent failures even after a successful rerun.
-- Use isolated profiles for tests. Never close the user's running terminals to test a new version. `pnpm build` runs `clean`, which deletes `release/next`. Preserve existing releases and use a separate output path when needed.
+- Use isolated profiles for tests. Never close the user's running terminals to test a new version. `pnpm build` runs `clean`, which deletes `release/windows`. Preserve existing releases and use a separate output path when needed.
 - Review the scoped diff and new files. Report the result, relevant changed paths, checks and remaining limitations. Distinguish simulated events, real CLI behavior and verified packaged behavior. Keep commits, publishing and installation within the user's request.

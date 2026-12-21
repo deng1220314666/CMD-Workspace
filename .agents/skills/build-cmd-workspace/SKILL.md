@@ -3,7 +3,7 @@ name: build-cmd-workspace
 description: Implement cross-layer CMD Workspace features and changes to local project data, JSON revisions or JSONL history.
 ---
 
-# CMD Workspace Next
+# CMD Workspace
 
 Trace the requested action from its visible entry point to the owner of the state. Choose a small change that can be verified through that same entry point.
 

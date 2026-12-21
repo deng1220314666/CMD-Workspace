@@ -174,7 +174,7 @@ export function registerTurnAlerts(
   ipcMain.handle('terminal:test-turn', (event, value) => {
     if (ownerOf(event) !== owner || value !== null || !prefs.enabled)
       throw new Error('Invalid test request')
-    present('test', 'test', 'CMD Workspace Next')
+    present('test', 'test', 'CMD Workspace')
   })
   return {
     prepare(id: string, env: Record<string, string>) {

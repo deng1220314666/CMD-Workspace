@@ -32,8 +32,8 @@ const labels: Record<string, string> = {
   'LOADING WORKSPACE': '正在加载工作区',
   'Reading local workspace…': '正在读取本地工作区…',
   'Local workspace unavailable': '本地工作区不可用',
-  'Check the workspace files and restart CMD Workspace Next.':
-    '请检查工作区文件并重启 CMD Workspace Next。',
+  'Check the workspace files and restart CMD Workspace.':
+    '请检查工作区文件并重启 CMD Workspace。',
   'NO PROJECT ATTACHED': '尚未选择项目',
   'Bring a local project into focus.': '导入本地项目',
   'Projects and terminal profiles persist across app restarts. Live processes do not.':
@@ -65,7 +65,7 @@ const labels: Record<string, string> = {
   'Restart terminal': '重启终端',
   'REMOVE FROM WORKSPACE': '从工作区移除',
   Remove: '移除',
-  'This removes the project and its saved terminal configuration from CMD Workspace Next. It will not delete or modify any folder or file on disk.':
+  'This removes the project and its saved terminal configuration from CMD Workspace. It will not delete or modify any folder or file on disk.':
     '将从工作区移除项目及终端配置，磁盘上的项目文件不受影响。',
   'terminal process(es) are running and must be stopped before removal.':
     '个终端仍在运行，移除前需先停止。',

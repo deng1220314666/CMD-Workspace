@@ -500,7 +500,7 @@ export function App() {
           <div className="empty-workspace">
             <h1>{tr('Local workspace unavailable')}</h1>
             <p>
-              {tr('Check the workspace files and restart CMD Workspace Next.')}
+              {tr('Check the workspace files and restart CMD Workspace.')}
             </p>
           </div>
         ) : !activeProject ? (
@@ -783,7 +783,7 @@ export function App() {
             </h2>
             <p>
               {tr(
-                'This removes the project and its saved terminal configuration from CMD Workspace Next. It will not delete or modify any folder or file on disk.',
+                'This removes the project and its saved terminal configuration from CMD Workspace. It will not delete or modify any folder or file on disk.',
               )}
             </p>
             {pendingProjectRemoval.liveTerminalCount > 0 && (

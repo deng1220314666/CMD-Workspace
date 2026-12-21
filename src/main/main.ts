@@ -9,14 +9,14 @@ import { stat } from 'node:fs/promises'
 import { ZodError } from 'zod'
 
 if (process.env.CMD_WORKSPACE_SMOKE === '1') app.disableHardwareAcceleration()
-if (process.platform === 'win32') app.setAppUserModelId('dev.cmdworkspace.next')
+if (process.platform === 'win32') app.setAppUserModelId('dev.cmdworkspace.app')
 let cleanupIpc: ReturnType<typeof registerIpc> | undefined
 let repository: PersistenceRepository | null = null
 let storageError: string | null = null
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    title: 'CMD Workspace Next',
+    title: 'CMD Workspace',
     ...(process.platform === 'win32'
       ? {
           titleBarStyle: 'hidden' as const,

@@ -1,5 +1,13 @@
 # Implementation plan
 
+## Local commit hygiene
+
+Exclude new test files, browser snapshots, coverage, editor settings and local environment files. Verify ignore rules and inspect the staged paths before committing locally. Preserve existing tracked tests and the environment template.
+
+## 1.0.3 — restore CMD Workspace upgrades
+
+Supersedes the independent Windows identity below. Match 0.1.0 package name, executable, AppUserModelID and NSIS uninstall key. Verify workspace-v1 upgrade, type checks, lint, tests, the installer and portable ZIP. Replace both release assets only after validating their hashes. Preserve existing sessions and data.
+
 ## v-1.0.3 — project version alignment
 
 Retain CMD Workspace Next and workspace-v2. Verify version 1.0.3 in package metadata, the Windows launcher and both READMEs. Run type checks, lint, unit tests and a portable build. Earlier headings below record development iterations.

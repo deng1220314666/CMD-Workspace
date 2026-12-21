@@ -1,14 +1,14 @@
-# CMD Workspace Next
+# CMD Workspace
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-CMD Workspace Next 是一款 Windows 优先的桌面应用，用于集中管理本地项目及其交互式终端。每个项目可以保留多个正在运行的 PowerShell 或命令提示符会话，切换项目不会终止对应的 PTY 进程。
+CMD Workspace 是一款 Windows 优先的桌面应用，用于集中管理本地项目及其交互式终端。每个项目可以保留多个正在运行的 PowerShell 或命令提示符会话，切换项目不会终止对应的 PTY 进程。
 
 > 当前版本为 1.0.3，免安装包请解压到项目仓库之外。切换版本前先退出旧版，保留原来的工作区目录。
 
 ## 1.0.3 版本说明（`v-1.0.3`）
 
-- 相比 `v-1.0.2`，日常使用无需 PostgreSQL。已有 Next 工作区可直接沿用，旧数据库用户请先阅读[本地存储和升级](#本地存储和升级)。
+- 相比 `v-1.0.2`，日常使用无需 PostgreSQL。使用安装版可原位升级 CMD Workspace 0.1.0。请先保存工作并退出旧版。原应用目录下的 workspace-v1 会复制升级，独立 Next 目录不会自动合并。仅在旧数据库中的数据须先导出，详见[本地存储和升级](#本地存储和升级)。
 - 在设置页切换中英文、管理通知、清理缓存和查看配置路径。
 - 通过终端右侧的圆点回到提问位置。启动多个服务时，可按依赖顺序运行并检查服务是否就绪。
 
@@ -181,7 +181,7 @@ pnpm test
 
 ## Windows 打包
 
-`pnpm build` 和以下打包命令会清空 `dist` 和 `release/next`。请先将需要保留的构建产物移到其他目录。
+`pnpm build` 和以下打包命令会清空 `dist` 和 `release/windows`。请先将需要保留的构建产物移到其他目录。
 
 生成用于本地测试的 Windows 解压版：
 
@@ -192,10 +192,10 @@ pnpm package
 解压版应用位于：
 
 ```text
-release/next/CMD-Workspace-Next-portable/CMD Workspace Next.exe
+release/windows/CMD-Workspace-portable/CMD Workspace.exe
 ```
 
-请复制或压缩整个 `CMD-Workspace-Next-portable` 文件夹。双击外层启动器，保留旁边的 `runtime` 目录。构建启动器使用 Windows 自带的 .NET Framework 4.x 编译器。
+请复制或压缩整个 `CMD-Workspace-portable` 文件夹。双击外层启动器，保留旁边的 `runtime` 目录。构建启动器使用 Windows 自带的 .NET Framework 4.x 编译器。
 
 若程序启动早期出现 `0x80000003`，启动器会询问是否仅本次使用兼容模式。建议先保存工作并重启 Windows。兼容模式关闭 Chromium 进程沙箱，安全性降低，仅适用于可信的本地环境。下次启动仍优先使用正常模式。
 
@@ -208,7 +208,7 @@ pnpm package:installer
 NSIS 安装包将生成到类似以下路径：
 
 ```text
-release/next/CMD Workspace Next Setup 1.0.3.exe
+release/windows/CMD Workspace Setup 1.0.3.exe
 ```
 
 目前尚未配置代码签名，接收方运行安装包时，Windows SmartScreen 可能提示“未知发布者”。只有在确认安装包来源可信时，才应选择 **更多信息 → 仍要运行**。正式公开分发前建议购买并配置可信的代码签名证书。

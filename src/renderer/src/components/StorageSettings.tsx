@@ -164,7 +164,7 @@ export function StorageSettings({
       <section className="storage-section" aria-labelledby="paths-heading">
         <h2 id="paths-heading">
           {t('文件位置', 'File locations')}{' '}
-          <small>CMD Workspace Next · {info.version}</small>
+          <small>CMD Workspace · {info.version}</small>
         </h2>
         <div className="location-list">
           {info.locations.map((item) => {

@@ -1,14 +1,14 @@
-# CMD Workspace Next
+# CMD Workspace
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-CMD Workspace Next is a Windows-first desktop application for organizing local projects and their interactive terminals in one place. Each project can keep multiple live PowerShell or Command Prompt sessions, and switching projects never terminates their PTY processes.
+CMD Workspace is a Windows-first desktop application for organizing local projects and their interactive terminals in one place. Each project can keep multiple live PowerShell or Command Prompt sessions, and switching projects never terminates their PTY processes.
 
 > Version 1.0.3. Extract the portable ZIP outside the repository and quit older versions before switching.
 
 ## What’s new in 1.0.3 (`v-1.0.3`)
 
-- Unlike `v-1.0.2`, this version runs without PostgreSQL. Existing Next workspaces carry over. For older databases, see [Local storage and upgrades](#local-storage-and-upgrades).
+- Unlike `v-1.0.2`, this version runs without PostgreSQL. Save your work and quit CMD Workspace 0.1.0 before running the installer to upgrade in place. The app upgrades a copy of workspace-v1 in the original user profile. Separate Next profiles remain independent. Export database-only data before upgrading. See [Local storage and upgrades](#local-storage-and-upgrades).
 - Use Settings to switch between English and Chinese, configure alerts, clear caches and locate files.
 - Jump to earlier prompts using the dots beside each terminal. Start services in dependency order with readiness checks.
 
@@ -181,7 +181,7 @@ pnpm test
 
 ## Windows packaging
 
-`pnpm build` and the packaging commands below clear `dist` and `release/next`. Move any builds you want to keep outside these folders first.
+`pnpm build` and the packaging commands below clear `dist` and `release/windows`. Move any builds you want to keep outside these folders first.
 
 Create an unpacked application for local testing:
 
@@ -192,10 +192,10 @@ pnpm package
 The unpacked application is written to:
 
 ```text
-release/next/CMD-Workspace-Next-portable/CMD Workspace Next.exe
+release/windows/CMD-Workspace-portable/CMD Workspace.exe
 ```
 
-Copy or zip the entire `CMD-Workspace-Next-portable` folder. Open the top-level launcher and keep the adjacent `runtime` folder intact. The launcher builds with the Windows .NET Framework 4.x compiler.
+Copy or zip the entire `CMD-Workspace-portable` folder. Open the top-level launcher and keep the adjacent `runtime` folder intact. The launcher builds with the Windows .NET Framework 4.x compiler.
 
 On early exit with `0x80000003`, the launcher offers a one-time compatibility mode. Save your work and restart Windows first if possible. Compatibility mode disables Chromium process sandboxing and reduces protection. Use it only in trusted local environments. Normal mode remains the default on every launch.
 
@@ -208,7 +208,7 @@ pnpm package:installer
 The NSIS installer is written to a file similar to:
 
 ```text
-release/next/CMD Workspace Next Setup 1.0.3.exe
+release/windows/CMD Workspace Setup 1.0.3.exe
 ```
 
 Code signing is not configured. Windows SmartScreen may warn recipients that the publisher is unknown. They should only select **More info → Run anyway** when they trust the source of the installer. A trusted code-signing certificate is recommended before public distribution.
